@@ -846,6 +846,7 @@ class GameRenderer(
         if (typeId == EnemyType.CHIEF.ordinal) { renderGuard(a, buf, i, sx, sy, flashing, EnemyType.CHIEF); return }
         if (typeId == EnemyType.RIOT.ordinal)  { renderGuard(a, buf, i, sx, sy, flashing, EnemyType.RIOT); return }
         if (typeId == EnemyType.DOG.ordinal)   { renderDog(a, buf, i, sx, sy, flashing); return }
+        if (typeId == EnemyType.BOSS_SHADOW.ordinal) { renderShade(a, buf, i, sx, sy, flashing); return }
 
         drawShadow(sx, sy + h * 0.5f, w * 0.8f)
         drawCell(sheet, frame, 0, frameW, sheet.height, sx, sy + bob, w, h, if (flashing) flashPaint else spritePaint)
@@ -965,6 +966,37 @@ class GameRenderer(
         drawRect(Color(0xFFFF3B3B), Offset(cx - px, y), Size(px * 2f, px * 5f))
         drawRect(Color(0xFFFFB0A0), Offset(cx - px, y), Size(px * 0.5f, px * 5f))
         drawRect(Color(0xFFFF3B3B), Offset(cx - px, y + px * 6f), Size(px * 2f, px * 2f))
+    }
+
+    /**
+     * The shade, the first boss. Its sheet (see SpriteAtlas.SHADE_*) has a row facing right and one facing left; the
+     * columns are the float, the crouch before a charge, the charge, the daze after it and the three beats of the
+     * claw swing. The engine says which through the flags and the swing clock in [RenderBuffer.lifetime].
+     */
+    private fun DrawScope.renderShade(a: SpriteAtlas, buf: RenderBuffer, i: Int, sx: Float, sy: Float, flashing: Boolean) {
+        val sheet = a.enemies[EnemyType.BOSS_SHADOW.ordinal]
+        val cellW = sheet.width / SpriteAtlas.SHADE_COLUMNS
+        val cellH = sheet.height / SpriteAtlas.SHADE_ROWS
+        val h     = buf.width[i] * SHADE_SPRITE_SCALE
+        val w     = h * cellW / cellH
+        val now   = System.currentTimeMillis()
+        val row   = if (cos(buf.rotation[i]) >= 0f) 0 else 1
+        val sinceSwing = buf.lifetime[i]
+        val column = when {
+            sinceSwing < SHADE_SWING_SECONDS -> SpriteAtlas.SHADE_SWING_FIRST + when {
+                sinceSwing < SHADE_SWING_RAISED -> 0
+                sinceSwing < SHADE_SWING_SLASH  -> 1
+                else                            -> 2
+            }
+            buf.hasFlag(i, RenderBuffer.FLAG_RUNNING)     -> SpriteAtlas.SHADE_CHARGE
+            buf.hasFlag(i, RenderBuffer.FLAG_WINDING_UP)  -> SpriteAtlas.SHADE_WINDUP_FIRST + ((now / SHADE_WINDUP_MS) % 2L).toInt()
+            buf.hasFlag(i, RenderBuffer.FLAG_STROLLING)   -> SpriteAtlas.SHADE_DAZED
+            else                                          -> ((now / SHADE_FLOAT_MS) % SpriteAtlas.SHADE_FLOAT_FRAMES).toInt()
+        }
+        drawShadow(sx, sy + h * 0.30f, w * 0.42f)
+        drawCell(sheet, column, row, cellW, cellH, sx, sy, w, h, if (flashing) flashPaint else spritePaint)
+        if (buf.hasFlag(i, RenderBuffer.FLAG_SHOW_HP_BAR))
+            drawHealthBar(sx, sy - h * 0.5f + 6f, w * 0.5f, buf.hpPercent[i])
     }
 
     /**
@@ -1340,6 +1372,13 @@ class GameRenderer(
         const val LEASH_COLLAR_UP         = 8f
         const val LEASH_SEGMENTS          = 8
         const val BOSS_SPRITE_SCALE       = 1.5f
+        const val SHADE_SPRITE_SCALE      = 1.86f     // times its width in world px: the 104 px cell comes out at about twice its size
+        const val SHADE_FLOAT_MS          = 170L
+        const val SHADE_WINDUP_MS         = 110L
+        // the claw swing, in seconds since it began (ShadeRules.CLAW_SECONDS, CLAW_HIT_AT)
+        const val SHADE_SWING_SECONDS     = 0.5f
+        const val SHADE_SWING_RAISED      = 0.2f
+        const val SHADE_SWING_SLASH       = 0.35f
         const val PICKUP_SPRITE_SCALE     = 1.5f
         const val PROJECTILE_SPRITE_SCALE = 1.9f
         const val MIN_PROJECTILE_SPRITE   = 22f

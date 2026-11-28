@@ -184,6 +184,12 @@ class MovementSystem(
         val hpPct = health.percentage
         if (boss.phase == 1 && hpPct < 0.66f) boss.phase = 2
         if (boss.phase == 2 && hpPct < 0.33f) boss.phase = 3
+        if (boss.type == EnemyType.BOSS_SHADOW) {
+            val enemy    = world.enemies[eid]   ?: return
+            val collider = world.colliders[eid] ?: return
+            ShadeRules.step(boss, enemy, velocity, collider, boss.phase, dt, dx, dy, dist, !enemy.followingPath)
+            return
+        }
         val sm = 1f + (boss.phase - 1) * 0.4f
 
         when (boss.phase) {

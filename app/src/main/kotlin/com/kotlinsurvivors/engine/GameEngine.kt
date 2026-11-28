@@ -6,6 +6,7 @@ import com.kotlinsurvivors.engine.ecs.components.AIState
 import com.kotlinsurvivors.engine.ecs.components.PickupType
 import com.kotlinsurvivors.engine.ecs.components.EnemyType
 import com.kotlinsurvivors.engine.ecs.components.PatrolState
+import com.kotlinsurvivors.engine.ecs.components.ShadeMove
 import com.kotlinsurvivors.core.audio.SoundEffects
 import android.util.Log
 import com.kotlinsurvivors.core.crash.CrashLogger
@@ -1240,6 +1241,20 @@ class GameEngine(
                 if (enemy.patrol == PatrolState.ALERT) f = f or RenderBuffer.FLAG_ALERTED
                 if (enemy.patrol == PatrolState.WALK) f = f or RenderBuffer.FLAG_STROLLING
                 if (enemy.type == EnemyType.DOG && vx * vx + vy * vy > DOG_RUN_SPEED_SQ) f = f or RenderBuffer.FLAG_RUNNING
+            }
+            // The shade (first boss): which way it faces, whether it is crouching, charging or dazed, and the swing clock.
+            val shade = world.bosses[eid]?.takeIf { it.type == EnemyType.BOSS_SHADOW }
+            if (shade != null) {
+                heading = if (shade.facingRight) 0f else PI.toFloat()
+                sincePunch = shade.sinceSwipe
+                val v = world.velocities[eid]
+                if (v != null && v.vx * v.vx + v.vy * v.vy > FACING_MIN_SPEED_SQ) f = f or RenderBuffer.FLAG_MOVING
+                when (shade.move) {
+                    ShadeMove.WINDUP  -> f = f or RenderBuffer.FLAG_WINDING_UP
+                    ShadeMove.CHARGE  -> f = f or RenderBuffer.FLAG_RUNNING
+                    ShadeMove.RECOVER -> f = f or RenderBuffer.FLAG_STROLLING      // dazed
+                    ShadeMove.CHASE   -> Unit
+                }
             }
             renderBuffer.write(
                 kindOrdinal  = if (isBoss) RenderKind.BOSS else RenderKind.ENEMY,

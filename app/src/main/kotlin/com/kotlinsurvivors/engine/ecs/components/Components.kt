@@ -407,14 +407,30 @@ data class OrbitalComponent(
  */
 data class BossComponent(
     val type: EnemyType,
+    /** Collider radius of the body; the claw swipe widens it for an instant (see [ShadeRules]). */
+    val baseRadius: Float = 0f,
     var phase: Int = 1,
     var maxPhases: Int = 3,
     var phaseThresholds: List<Float> = listOf(0.66f, 0.33f),
     var specialAttackTimer: Float = 0f,
     var specialAttackCooldown: Float = 5f,
     var enrageTimer: Float = 0f,
-    var isEnraged: Boolean = false
+    var isEnraged: Boolean = false,
+    // The first boss of Level 1 (see ShadeRules) fights with a charge and a claw:
+    var move: ShadeMove = ShadeMove.CHASE,
+    var moveTimer: Float = 0f,
+    var chargeDirX: Float = 1f,
+    var chargeDirY: Float = 0f,
+    var chargeCooldown: Float = 0f,
+    var swipeCooldown: Float = 0f,
+    /** Seconds since the claw swipe began; [ShadeRules.NO_SWIPE] when he has not swung. */
+    var sinceSwipe: Float = 99f,
+    var clawLanded: Boolean = false,
+    var facingRight: Boolean = true
 ) : Component
+
+/** What the shade (the first boss) is doing: walking at the player, crouching to charge, charging, or dazed after it. */
+enum class ShadeMove { CHASE, WINDUP, CHARGE, RECOVER }
 
 // ─────────────────────────────────────────────
 // TAG COMPONENTS (zero-data markers)

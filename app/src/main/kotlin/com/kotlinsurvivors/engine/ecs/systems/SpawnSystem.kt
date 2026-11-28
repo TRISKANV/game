@@ -38,7 +38,8 @@ class SpawnSystem(
     private val poolMid    = arrayOf(EnemyType.BASIC, EnemyType.BASIC, EnemyType.FAST)
     private val poolLate   = arrayOf(EnemyType.BASIC, EnemyType.BASIC, EnemyType.BASIC,
                                      EnemyType.FAST,  EnemyType.FAST)
-    private val bossList   = arrayOf(EnemyType.BOSS_SHADOW, EnemyType.BOSS_GOLEM, EnemyType.BOSS_NECROMANCER)
+    // Level 1 has one boss: the shade. The golem and the necromancer stay in the engine for later levels.
+    private val bossList   = arrayOf(EnemyType.BOSS_SHADOW)
 
     /** Chance that an ordinary spawn is a riot officer (level 2, once the station is cleared). */
     var riotShare: Float = 0f
@@ -127,14 +128,7 @@ class SpawnSystem(
         return pool[Random.nextInt(pool.size)]
     }
 
-    private fun pickBossType(elapsed: Float): EnemyType {
-        val count = when {
-            elapsed < 180f -> 1
-            elapsed < 360f -> 2
-            else           -> 3
-        }
-        return bossList[Random.nextInt(count)]
-    }
+    private fun pickBossType(@Suppress("UNUSED_PARAMETER") elapsed: Float): EnemyType = bossList[0]
 
     private fun waveMultiplier(elapsed: Float) = 1f + (elapsed / 120f) * 0.3f
 

@@ -66,6 +66,14 @@ class SpriteAtlas private constructor(
         const val DOG_TROT_FRAMES = 4
         const val DOG_GALLOP_FIRST = 4
         const val DOG_BITE_FIRST   = 6
+        // enemy_boss_shadow.png: 11 columns (0-3 float, 4-5 crouch, 6 charge, 7 dazed, 8-10 claw swing) x 2 rows (facing right, left)
+        const val SHADE_COLUMNS = 11
+        const val SHADE_ROWS    = 2
+        const val SHADE_FLOAT_FRAMES = 4
+        const val SHADE_WINDUP_FIRST = 4
+        const val SHADE_CHARGE       = 6
+        const val SHADE_DAZED        = 7
+        const val SHADE_SWING_FIRST  = 8
         const val ITEM_CELL      = 12
         const val CHEST_CELL     = 16
         const val CAN_CELL_W     = 18

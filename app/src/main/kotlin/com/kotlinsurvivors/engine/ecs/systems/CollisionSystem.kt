@@ -271,10 +271,15 @@ class CollisionSystem {
                 val minDist = c.radius + oc.radius
                 if (distSq >= minDist * minDist || distSq < 0.001f) continue
                 val dist = sqrt(distSq)
-                val push = (minDist - dist) * 0.5f
                 val nx = dx / dist; val ny = dy / dist
-                t.x  += nx * push; t.y  += ny * push
-                ot.x -= nx * push; ot.y -= ny * push
+                // A boss is a wall of a thing to the crowd: it pushes the others aside and is not pushed itself.
+                val bossHere  = world.bosses.containsKey(id)
+                val bossThere = world.bosses.containsKey(otherId)
+                val full = minDist - dist
+                val pushHere  = if (bossHere == bossThere) full * 0.5f else if (bossHere) 0f else full
+                val pushThere = if (bossHere == bossThere) full * 0.5f else if (bossThere) 0f else full
+                t.x  += nx * pushHere;  t.y  += ny * pushHere
+                ot.x -= nx * pushThere; ot.y -= ny * pushThere
             }
         }
     }

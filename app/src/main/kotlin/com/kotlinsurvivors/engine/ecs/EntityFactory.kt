@@ -1,6 +1,7 @@
 package com.kotlinsurvivors.engine.ecs
 
 import com.kotlinsurvivors.engine.ecs.systems.RiotRules
+import com.kotlinsurvivors.engine.ecs.systems.ShadeRules
 import com.kotlinsurvivors.engine.ecs.components.*
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -90,7 +91,8 @@ object EntityFactory {
             world.enemies[id]?.let { it.bodyHp = body; it.shieldUp = true }
         }
         if (type == EnemyType.BOSS_SHADOW || type == EnemyType.BOSS_GOLEM || type == EnemyType.BOSS_NECROMANCER) {
-            world.bosses[id] = BossComponent(type = type)
+            world.bosses[id] = BossComponent(type = type, baseRadius = cfg.radius)
+            if (type == EnemyType.BOSS_SHADOW) ShadeRules.prepare(world.bosses[id]!!)
         }
         return id
     }
@@ -185,7 +187,7 @@ object EntityFactory {
             EnemyType.RANGED-> EnemyCfg(hp(25), 14f, dmg(12), 8, 0.12f, RenderShape.RECT, 0xFFAB47BC, 0xFF6A1B9A, 5f, 0x33AB47BC)
             EnemyType.EXPLODER->EnemyCfg(hp(15),18f, dmg(40), 6, 0.10f, RenderShape.CIRCLE, 0xFFFFCA28, 0xFFF57F17, 8f, 0x44FFCA28)
             EnemyType.SWARM -> EnemyCfg(hp(5),  8f, dmg(3),  2, 0.02f, RenderShape.CIRCLE, 0xFF66BB6A, 0xFF1B5E20, 0f, 0x00000000)
-            EnemyType.BOSS_SHADOW -> EnemyCfg(hp(500), 52f, dmg(30), 200, 1f, RenderShape.CIRCLE, 0xFF7C4DFF, 0xFF311B92, 20f, 0x557C4DFF)
+            EnemyType.BOSS_SHADOW -> EnemyCfg(hp(500), 56f, dmg(26), 200, 1f, RenderShape.CIRCLE, 0xFF7C4DFF, 0xFF311B92, 20f, 0x557C4DFF)
             EnemyType.BOSS_GOLEM  -> EnemyCfg(hp(800), 64f, dmg(45), 300, 1f, RenderShape.RECT,   0xFF8D6E63, 0xFF3E2723, 10f, 0x338D6E63)
             EnemyType.BOSS_NECROMANCER -> EnemyCfg(hp(600), 48f, dmg(25), 250, 1f, RenderShape.TRIANGLE, 0xFF26C6DA, 0xFF006064, 18f, 0x5526C6DA)
             EnemyType.COP   -> EnemyCfg(hp(40), 16f, dmg(10), 8, 0.12f, RenderShape.CIRCLE, 0xFF3F51B5, 0xFF1A237E, 0f, 0x00000000)
