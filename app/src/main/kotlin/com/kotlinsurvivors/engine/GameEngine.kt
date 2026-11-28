@@ -1245,7 +1245,9 @@ class GameEngine(
             // The shade (first boss): which way it faces, whether it is crouching, charging or dazed, and the swing clock.
             val shade = world.bosses[eid]?.takeIf { it.type == EnemyType.BOSS_SHADOW }
             if (shade != null) {
-                heading = if (shade.facingRight) 0f else PI.toFloat()
+                // it faces right or left; while charging the heading is the charge itself, so the dust trails behind it
+                heading = if (shade.move == ShadeMove.CHARGE) atan2(shade.chargeDirY, shade.chargeDirX)
+                          else if (shade.facingRight) 0f else PI.toFloat()
                 sincePunch = shade.sinceSwipe
                 val v = world.velocities[eid]
                 if (v != null && v.vx * v.vx + v.vy * v.vy > FACING_MIN_SPEED_SQ) f = f or RenderBuffer.FLAG_MOVING

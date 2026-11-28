@@ -993,10 +993,64 @@ class GameRenderer(
             buf.hasFlag(i, RenderBuffer.FLAG_STROLLING)   -> SpriteAtlas.SHADE_DAZED
             else                                          -> ((now / SHADE_FLOAT_MS) % SpriteAtlas.SHADE_FLOAT_FRAMES).toInt()
         }
-        drawShadow(sx, sy + h * 0.30f, w * 0.42f)
+        val winding = buf.hasFlag(i, RenderBuffer.FLAG_WINDING_UP)
+        val charging = buf.hasFlag(i, RenderBuffer.FLAG_RUNNING)
+        drawShadeGround(sx, sy, w, h, now, winding, charging, buf.rotation[i], i)
         drawCell(sheet, column, row, cellW, cellH, sx, sy, w, h, if (flashing) flashPaint else spritePaint)
+        drawShadeSmoke(sx, sy, w, h, now, i)
         if (buf.hasFlag(i, RenderBuffer.FLAG_SHOW_HP_BAR))
             drawHealthBar(sx, sy - h * 0.5f + 6f, w * 0.5f, buf.hpPercent[i])
+    }
+
+    /**
+     * What ties the shade to the ground it floats over: a shadow that swells and shrinks with its bobbing, a faint
+     * violet glow on the ground (red while it crouches to charge, with a ring that closes in), and the dust it kicks up
+     * behind it when it charges. Everything is drawn from the clock, nothing is allocated.
+     */
+    private fun DrawScope.drawShadeGround(
+        sx: Float, sy: Float, w: Float, h: Float, now: Long, winding: Boolean, charging: Boolean, heading: Float, seed: Int
+    ) {
+        val bob = 0.5f + 0.5f * sin(now * 0.0075f)                       // 0 low .. 1 high: the shadow follows
+        val groundY = sy + h * 0.30f
+        val glow = if (winding) 0xFFE03030.toInt() else 0xFF8A5CFF.toInt()
+        val pulse = 0.65f + 0.35f * sin(now * (if (winding) 0.03f else 0.004f))
+        val base = w * 0.5f
+        for (k in 0 until 3) {                                           // a soft pool of light on the ground
+            val r = base * (1.0f - k * 0.22f)
+            drawOval(Color(glow).copy(alpha = (0.05f + 0.035f * k) * pulse),
+                topLeft = Offset(sx - r, groundY - r * 0.32f), size = Size(r * 2f, r * 0.64f))
+        }
+        val shadow = w * (0.46f - 0.05f * bob)
+        drawOval(Color(0x44000000), topLeft = Offset(sx - shadow * 0.5f, groundY - shadow * 0.09f), size = Size(shadow, shadow * 0.2f))
+        drawOval(Color(0x55000000), topLeft = Offset(sx - shadow * 0.32f, groundY - shadow * 0.06f), size = Size(shadow * 0.64f, shadow * 0.13f))
+        if (winding) {                                                   // the ring closes in: it is about to charge
+            val t = (now % SHADE_WINDUP_RING_MS) / SHADE_WINDUP_RING_MS.toFloat()
+            val r = base * (1.35f - 0.5f * t)
+            drawOval(Color(0xFFFF4040).copy(alpha = 0.25f + 0.4f * t), topLeft = Offset(sx - r, groundY - r * 0.32f),
+                size = Size(r * 2f, r * 0.64f), style = Stroke(width = 3f))
+        }
+        if (charging) {                                                  // dust behind it, along the way it came
+            val bx = -cos(heading); val by = -sin(heading)
+            for (k in 0 until 7) {
+                val t = ((now / 9L + k * 37L) % 330L) / 330f             // 0 fresh .. 1 gone
+                val d = w * (0.18f + 0.55f * t)
+                val px = sx + bx * d + sin(k * 2.3f + seed) * w * 0.05f
+                val py = groundY + by * d * 0.6f + sin(k * 1.7f) * 6f
+                val size = (6f + 16f * t)
+                drawRect(Color(0xFF9A8C74).copy(alpha = 0.55f * (1f - t)), Offset(px - size * 0.5f, py - size * 0.5f), Size(size, size))
+            }
+        }
+    }
+
+    /** Thin wisps of dark smoke that rise off its body and thin out; they hide where the drawing meets the ground. */
+    private fun DrawScope.drawShadeSmoke(sx: Float, sy: Float, w: Float, h: Float, now: Long, seed: Int) {
+        for (k in 0 until 6) {
+            val t = ((now / 9L + k * 233L + seed * 71L) % 1700L) / 1700f            // 0 born .. 1 gone
+            val x = sx + (k - 2.5f) * w * 0.11f + sin(now * 0.0013f + k * 2.1f) * w * 0.05f
+            val y = sy + h * 0.22f - t * h * 0.5f
+            val r = (4f + 11f * t) * (w / 208f)
+            drawCircle(Color(0xFF14101E).copy(alpha = 0.4f * (1f - t)), r, Offset(x, y))
+        }
     }
 
     /**
@@ -1379,6 +1433,7 @@ class GameRenderer(
         const val SHADE_SWING_SECONDS     = 0.5f
         const val SHADE_SWING_RAISED      = 0.2f
         const val SHADE_SWING_SLASH       = 0.35f
+        const val SHADE_WINDUP_RING_MS    = 420L
         const val PICKUP_SPRITE_SCALE     = 1.5f
         const val PROJECTILE_SPRITE_SCALE = 1.9f
         const val MIN_PROJECTILE_SPRITE   = 22f
