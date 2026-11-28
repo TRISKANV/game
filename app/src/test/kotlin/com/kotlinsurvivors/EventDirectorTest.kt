@@ -114,6 +114,6 @@ class EventDirectorTest {
             world.flushDestroyed()
         }
         val chests = world.pickups.values.count { it.type == PickupType.CHEST }
-        assertTrue("chests from 400 mini-bosses: $chests", chests in 90..150)
+        assertTrue("chests from 400 mini-bosses: $chests", chests in 170..230)
     }
 }

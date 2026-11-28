@@ -19,7 +19,7 @@ object EntityFactory {
         val id = world.createEntity()
         world.transforms[id]  = TransformComponent(x = x, y = y)
         world.velocities[id]  = VelocityComponent()
-        world.healths[id]     = HealthComponent(current = 100, max = 100, invincibleDuration = 0.5f)
+        world.healths[id]     = HealthComponent(current = 100, max = 100, invincibleDuration = 0.8f)
         world.colliders[id]   = ColliderComponent(
             radius = 18f,
             layer = ColliderLayer.PLAYER,

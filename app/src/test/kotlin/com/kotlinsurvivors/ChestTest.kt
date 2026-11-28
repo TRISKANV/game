@@ -33,10 +33,10 @@ class ChestTest {
         world.flushDestroyed()
     }
 
-    @Test fun aBossLeavesAChestAboutHalfTheTime() {
+    @Test fun aBossLeavesAChestMostOfTheTime() {
         repeat(400) { killBoss() }
         val n = chests().size
-        assertTrue("chests dropped: $n of 400", n in 140..260)
+        assertTrue("chests dropped: $n of 400", n in 240..320)
     }
 
     @Test fun normalEnemiesNeverLeaveAChest() {

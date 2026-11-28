@@ -26,16 +26,16 @@ class ExperienceSystem {
         const val CHEST_OPEN_SECONDS = 0.25f
 
         /** Chance that any dead enemy leaves an energy can (heals the player). */
-        const val HEAL_DROP_CHANCE = 0.30f
+        const val HEAL_DROP_CHANCE = 0.40f
 
         /** No more cans fall while this many wait on the floor, so the map does not fill with them. */
-        const val MAX_CANS_ON_THE_FLOOR = 3
+        const val MAX_CANS_ON_THE_FLOOR = 4
 
         /** Chance that a dead boss leaves a chest. */
-        const val BOSS_CHEST_CHANCE = 0.5f
+        const val BOSS_CHEST_CHANCE = 0.7f
 
         /** Chance that a dead mini-boss leaves a chest. */
-        const val MINI_BOSS_CHEST_CHANCE = 0.3f
+        const val MINI_BOSS_CHEST_CHANCE = 0.5f
         private const val TAG = "KS_XP"
     }
 

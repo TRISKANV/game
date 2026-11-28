@@ -178,13 +178,13 @@ class EnergyCanTest {
         }
     }
 
-    @Test fun aCanWaitsLongerThanAnOrbAndTheDropChanceIsThirtyPercent() {
+    @Test fun aCanWaitsLongerThanAnOrbAndTheDropChanceIsFortyPercent() {
         assertTrue(com.kotlinsurvivors.engine.ecs.EntityFactory.CAN_WAIT_SECONDS > 30f)
-        assertEquals(0.30f, com.kotlinsurvivors.engine.ecs.systems.ExperienceSystem.HEAL_DROP_CHANCE, 0f)
+        assertEquals(0.40f, com.kotlinsurvivors.engine.ecs.systems.ExperienceSystem.HEAL_DROP_CHANCE, 0f)
     }
 }
 
-/** Energy cans: about three in ten kills drop one, but never more than three lie on the floor. */
+/** Energy cans: about four in ten kills drop one, but never more than four lie on the floor. */
 class EnergyCanDropTest {
     private val world = com.kotlinsurvivors.engine.ecs.World()
     private val xp    = com.kotlinsurvivors.engine.ecs.systems.ExperienceSystem()
@@ -200,16 +200,16 @@ class EnergyCanDropTest {
         it.type == com.kotlinsurvivors.engine.ecs.components.PickupType.HEALTH_SMALL
     }
 
-    @Test fun neverMoreThanThreeOnTheFloor() {
-        repeat(500) { kill(); assertTrue("cans: ${cans()}", cans() <= 3) }
-        assertEquals(3, cans())
+    @Test fun neverMoreThanFourOnTheFloor() {
+        repeat(500) { kill(); assertTrue("cans: ${cans()}", cans() <= 4) }
+        assertEquals(4, cans())
     }
 
     @Test fun oncePickedUpMoreCanFall() {
         repeat(300) { kill() }
-        assertEquals(3, cans())
+        assertEquals(4, cans())
         world.pickups.entries.removeAll { it.value.type == com.kotlinsurvivors.engine.ecs.components.PickupType.HEALTH_SMALL }
         repeat(300) { kill() }
-        assertEquals(3, cans())
+        assertEquals(4, cans())
     }
 }

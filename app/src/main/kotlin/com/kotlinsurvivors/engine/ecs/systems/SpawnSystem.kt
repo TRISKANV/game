@@ -25,9 +25,9 @@ class SpawnSystem(
     private var bossTimer        = 0f
     private var waveTimer        = 0f
     private var currentWave      = 0
-    private var spawnInterval    = 1.2f
+    private var spawnInterval    = 1.5f
     private val minSpawnInterval = 0.25f  // raised from 0.18 to reduce peak entity count
-    private var maxEnemies       = 50     // lowered starting cap
+    private var maxEnemies       = 40     // lowered starting cap
     private val absoluteMaxEnemies = 300  // lowered from 800 to prevent OOM
     private val bossInterval     = 180f
 
@@ -69,11 +69,11 @@ class SpawnSystem(
         val pt = world.transforms[playerEntity] ?: return result
 
         // Scale enemy cap with time, hard-capped at absoluteMaxEnemies
-        maxEnemies = (50 + (elapsedTime / 60f) * 50f).toInt().coerceAtMost(absoluteMaxEnemies)
+        maxEnemies = (40 + (elapsedTime / 60f) * 35f).toInt().coerceAtMost(absoluteMaxEnemies)
 
         // Scale spawn interval
         val progress  = (elapsedTime / 1200f).coerceIn(0f, 1f)
-        spawnInterval = lerp(1.2f, minSpawnInterval, progress * progress)
+        spawnInterval = lerp(1.5f, minSpawnInterval, progress * progress)
 
         // Wave timer
         waveTimer += dt
@@ -103,7 +103,7 @@ class SpawnSystem(
         if (bossTimer >= bossInterval && pickSpawnPosition(pt.x, pt.y)) {
             bossTimer = 0f
             val bossType = pickBossType(elapsedTime)
-            val mult = (1f + elapsedTime / 180f).coerceAtMost(4f)
+            val mult = (1f + elapsedTime / 360f).coerceAtMost(2.5f)
             EntityFactory.createEnemy(world, bossType, spawnX, spawnY, mult)
             result.bossSpawned = true
         }
@@ -112,10 +112,9 @@ class SpawnSystem(
     }
 
     private fun spawnBurstCount(elapsed: Float) = when {
-        elapsed < 60f  -> 1
-        elapsed < 180f -> 2
-        elapsed < 360f -> 3
-        else           -> 4  // was up to 10 — reduced to control entity count
+        elapsed < 90f  -> 1
+        elapsed < 240f -> 2
+        else           -> 3  // was up to 10 — reduced to control entity count
     }
 
     private fun pickEnemyType(elapsed: Float): EnemyType {
@@ -137,7 +136,7 @@ class SpawnSystem(
         return bossList[Random.nextInt(count)]
     }
 
-    private fun waveMultiplier(elapsed: Float) = 1f + (elapsed / 120f) * 0.5f
+    private fun waveMultiplier(elapsed: Float) = 1f + (elapsed / 120f) * 0.3f
 
     /**
      * Like [calcSpawnPosition] but, on a level with obstacles, retries a few times until the
@@ -180,7 +179,7 @@ class SpawnSystem(
 
     fun reset() {
         spawnTimer = 0f; bossTimer = 0f; waveTimer = 0f
-        currentWave = 0; spawnInterval = 1.2f; maxEnemies = 50
+        currentWave = 0; spawnInterval = 1.5f; maxEnemies = 40
     }
 
     private companion object {
