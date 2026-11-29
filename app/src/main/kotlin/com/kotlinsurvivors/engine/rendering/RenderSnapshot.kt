@@ -50,6 +50,8 @@ class RenderBuffer {
     var seamCount: Int = 0
 
     /** How far the gate of the police dog's cell has swung open, 0 (shut) .. 1 (open). */
+    /** The USB is in the PC of the station. */
+    var usbPlugged: Boolean = false
     var cellOpenFrac: Float = 0f
 
     // Camera target (for smooth follow)

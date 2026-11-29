@@ -13,6 +13,7 @@ import com.kotlinsurvivors.engine.map.Level1
 import com.kotlinsurvivors.engine.map.Level2
 import com.kotlinsurvivors.engine.map.Level3
 import com.kotlinsurvivors.engine.map.LevelMap
+import com.kotlinsurvivors.features.game.domain.model.CarPrompt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -226,8 +227,19 @@ class CompanionTest {
         return e
     }
 
+    private fun plugTheUsb(e: GameEngine) {
+        val pid = e.world.getPlayerEntity()
+        e.world.transforms[pid]!!.let { it.x = Level3.PC_X; it.y = Level3.PC_Y }
+        Thread.sleep(60)
+        e.setCarButton(true)
+        Thread.sleep(2500)
+        e.setCarButton(false)
+        Thread.sleep(60)
+    }
+
     private fun searchEverySpot(e: GameEngine) {
         val pid = e.world.getPlayerEntity()
+        plugTheUsb(e)
         for (i in Level3.SPOT_X.indices) {
             e.world.transforms[pid]!!.let { it.x = Level3.SPOT_X[i]; it.y = Level3.SPOT_Y[i] }
             Thread.sleep(60)
@@ -236,6 +248,31 @@ class CompanionTest {
             e.setCarButton(false)
             Thread.sleep(60)
         }
+    }
+
+    @Test fun withoutTheUsbTheSearchesOfTheStationOfferNothing() {
+        val e = startInStation()
+        e.sendLabCommand(LabCommand.ClearEnemies)
+        waitFor("the station is empty") { e.world.enemies.isEmpty() }
+        val pid = e.world.getPlayerEntity()
+        e.world.transforms[pid]!!.let { it.x = Level3.SPOT_X[0]; it.y = Level3.SPOT_Y[0] }
+        Thread.sleep(200)
+        assertEquals("no magnifier before the USB", CarPrompt.NONE, e.gameState.value.carPrompt)
+        e.setCarButton(true); Thread.sleep(1800); e.setCarButton(false)
+        assertEquals(null, e.gameState.value.searchEmpty)
+    }
+
+    @Test fun atThePcTheButtonOffersTheUsbAndAfterwardsTheSearchesWork() {
+        val e = startInStation()
+        e.sendLabCommand(LabCommand.ClearEnemies)
+        waitFor("the station is empty") { e.world.enemies.isEmpty() }
+        val pid = e.world.getPlayerEntity()
+        e.world.transforms[pid]!!.let { it.x = Level3.PC_X; it.y = Level3.PC_Y }
+        waitFor("the USB prompt") { e.gameState.value.carPrompt == CarPrompt.USB }
+        e.setCarButton(true); Thread.sleep(2600); e.setCarButton(false)
+        waitFor("the USB is in") { e.gameState.value.carPrompt == CarPrompt.NONE }
+        e.world.transforms[pid]!!.let { it.x = Level3.SPOT_X[0]; it.y = Level3.SPOT_Y[0] }
+        waitFor("the magnifier") { e.gameState.value.carPrompt == CarPrompt.SEARCH }
     }
 
     @Test fun theStationHasACagedDogAndNoKeysOnTheFloor() {

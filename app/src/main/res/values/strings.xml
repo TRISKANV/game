@@ -243,7 +243,7 @@
     <string name="level_two_sub">The police station is to the east</string>
     <string name="lab_to_station">Go into the station</string>
     <string name="level_station_title">POLICE STATION</string>
-    <string name="level_station_sub">Look for the wanted board... if you dare</string>
+    <string name="level_station_sub">Plug your USB into the PC in the interrogation room</string>
     <string name="cop_shout">THAT\'S THE ONE WE\'RE LOOKING FOR!</string>
     <string name="chief_shout">WHAT\'S GOING ON IN MY STATION?!</string>
     <string name="level_alarm_title">ALARM!</string>
@@ -269,6 +269,9 @@
     <string name="level_exit_key_title">THE STREET DOOR KEY!</string>
     <string name="level_exit_key_sub">Take it to the shutter to open it</string>
     <string name="search_button">SEARCH</string>
+    <string name="usb_button">PLUG IN THE USB</string>
+    <string name="level_usb_title">USB CONNECTED</string>
+    <string name="level_usb_sub">The system is yours. Now look for the keys</string>
     <string name="search_empty_title">NOTHING HERE</string>
     <string name="search_empty_jailer_desk">Reports, a cold coffee and a deck of cards</string>
     <string name="search_empty_lockers">Only dirty uniforms and a stale sandwich</string>

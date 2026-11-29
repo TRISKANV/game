@@ -236,6 +236,7 @@ class GameRenderer(
 
             pickArt(buf.level, buf.seamCount)
             cellOpenNow = buf.cellOpenFrac
+            usbNow = buf.usbPlugged
 
             // Smooth camera follow
             var targetCX = buf.cameraTargetX - viewportWidth  * 0.5f
@@ -433,9 +434,40 @@ class GameRenderer(
             dstRect.set(ox, oy, ox + fw * scale, oy + open.height * scale)
             canvas.drawBitmap(open, srcRect, dstRect, spritePaint)
         }
+        if (art.info.number == 3) drawStationPc(canvas, scale, camX, camY)
     }
 
     private var cellOpenNow = 0f
+    private var usbNow = false
+    private val pcPaint = Paint().apply { isAntiAlias = false }
+
+    /**
+     * The PC of the interrogation room over its picture: until the USB goes in, its screen pulses so it can be found;
+     * afterwards the stick sticks out of its socket and the screen and the light turn green.
+     */
+    private fun drawStationPc(canvas: android.graphics.Canvas, scale: Float, camX: Float, camY: Float) {
+        val sx = Level3.PC_SCREEN_X - camX; val sy = Level3.PC_SCREEN_Y - camY
+        if (sx < -200f || sy < -200f || sx > screenW + 200f || sy > screenH + 200f) return
+        val now = System.currentTimeMillis()
+        val half = 9f * scale
+        val halfH = 4f * scale
+        if (!usbNow) {
+            val pulse = 0.5f + 0.5f * sin(now * 0.005f)
+            pcPaint.color = android.graphics.Color.argb((40 + 90 * pulse).toInt(), 90, 220, 255)
+            canvas.drawRect(sx - half - 3f * scale, sy - halfH - 4f * scale, sx + half + 3f * scale, sy + halfH + 2f * scale, pcPaint)
+        } else {
+            pcPaint.color = android.graphics.Color.argb(90, 60, 255, 140)
+            canvas.drawRect(sx - half, sy - halfH - 3f * scale, sx + half, sy + halfH + 1f * scale, pcPaint)
+            val px = Level3.PC_PORT_X - camX; val py = Level3.PC_PORT_Y - camY
+            pcPaint.color = android.graphics.Color.rgb(58, 122, 224)                       // the stick, plugged in
+            canvas.drawRect(px - 2f * scale, py - 1f * scale, px + 2f * scale, py + 6f * scale, pcPaint)
+            pcPaint.color = android.graphics.Color.rgb(200, 208, 220)
+            canvas.drawRect(px - 1f * scale, py - 1f * scale, px + 1f * scale, py, pcPaint)
+            val blink = if ((now / 250L) % 2L == 0L) android.graphics.Color.rgb(60, 255, 140) else android.graphics.Color.rgb(20, 120, 60)
+            pcPaint.color = blink                                                              // the light of the stick
+            canvas.drawRect(px - 1f * scale, py + 3f * scale, px + 1f * scale, py + 4f * scale, pcPaint)
+        }
+    }
 
     private fun stationShut(): Boolean =
         stationPhase == StationPhase.SIEGE || stationPhase == StationPhase.CHIEF || stationPhase == StationPhase.KEY

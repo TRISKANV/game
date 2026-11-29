@@ -243,7 +243,7 @@
     <string name="level_two_sub">La comisaría queda al este</string>
     <string name="lab_to_station">Entrar a la comisaría</string>
     <string name="level_station_title">COMISARÍA</string>
-    <string name="level_station_sub">Mirá el cartel de buscados... si te animás</string>
+    <string name="level_station_sub">Conectá tu USB en la PC de la sala de interrogatorios</string>
     <string name="cop_shout">¡ES EL QUE ESTAMOS BUSCANDO!</string>
     <string name="chief_shout">¿¡QUÉ PASA EN MI COMISARÍA!?</string>
     <string name="level_alarm_title">¡ALARMA!</string>
@@ -269,6 +269,9 @@
     <string name="level_exit_key_title">¡LA LLAVE DE LA PUERTA DE CALLE!</string>
     <string name="level_exit_key_sub">Llevala a la persiana para abrirla</string>
     <string name="search_button">BUSCAR</string>
+    <string name="usb_button">CONECTAR USB</string>
+    <string name="level_usb_title">USB CONECTADO</string>
+    <string name="level_usb_sub">El sistema es tuyo. Ahora buscá las llaves</string>
     <string name="search_empty_title">NADA ACÁ</string>
     <string name="search_empty_jailer_desk">Informes, un café frío y un mazo de cartas</string>
     <string name="search_empty_lockers">Solo uniformes sucios y un sándwich viejo</string>

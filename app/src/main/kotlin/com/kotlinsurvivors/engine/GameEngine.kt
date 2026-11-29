@@ -143,6 +143,7 @@ class GameEngine(
     private var cellOpenTime = 0f
 
     /** The keys of the station and the places they are hidden in (see [KeySearch]). */
+    private val pcHack = PcHack(Level3.PC_X, Level3.PC_Y)
     private val keySearch = KeySearch(Level3.SPOT_NAMES.map { SpotKind.valueOf(it) }, Level3.SPOT_X, Level3.SPOT_Y)
     private var exitKeyHeld = false
     private var searchEmpty: SearchEmpty? = null
@@ -425,6 +426,7 @@ class GameEngine(
         exitKeyHeld          = false
         searchEmpty          = null
         keySearch.reset(keyRandom)
+        pcHack.reset()
         shutDogCell(true)
         sirenTimer           = 0f
         lockStationDoor(false)
@@ -540,7 +542,7 @@ class GameEngine(
             val input = if (levelFlow.phase == LevelFlow.Phase.LEAVING) tripInput() else joystick.getState()
             val pressed = carPressQueued; carPressQueued = false
             carSystem.update(world, dt, input, pressed, carHeld)
-            if (levelFlow.level == STATION_LEVEL) searchTheStation(dt, pressed)
+            if (levelFlow.level == STATION_LEVEL) { usePc(dt, pressed); searchTheStation(dt, pressed) }
             // at the wheel the car goes where the stick says; the character himself stands still
             movementSystem.update(world, dt, if (isDriving()) JoystickState() else input)
             carSystem.keepDriverInCar(world)
@@ -937,11 +939,28 @@ class GameEngine(
 
     // ── The keys of the station ────────────────────────────────────────────
 
+    /** The USB goes into the PC while the button is held next to it; see [PcHack]. It opens the searching of the station. */
+    private fun usePc(dt: Float, pressed: Boolean) {
+        val pid = world.getPlayerEntity()
+        val pt = world.transforms[pid] ?: return
+        val canUse = levelFlow.phase == LevelFlow.Phase.PLAYING && !isDriving()
+        val before = pcHack.progress
+        if (pcHack.update(dt, pt.x, pt.y, pressed, carHeld, canUse)) {
+            levelNotice      = LevelNotice.USB_PLUGGED
+            levelNoticeTimer = LEVEL_NOTICE_SECONDS
+            sounds.play(Sound.KEY_GET)
+            CrashLogger.log("USB plugged into the station PC at ${elapsedTime.toInt()}s")
+        } else if (pcHack.progress > before) {
+            searchTickTimer -= dt
+            if (searchTickTimer <= 0f) { sounds.play(Sound.CAR_PICK); searchTickTimer = SEARCH_TICK_SECONDS }
+        }
+    }
+
     /** Searches the place the player stands at, while the button is held; see [KeySearch]. */
     private fun searchTheStation(dt: Float, pressed: Boolean) {
         val pid = world.getPlayerEntity()
         val pt = world.transforms[pid] ?: return
-        val canSearch = levelFlow.phase == LevelFlow.Phase.PLAYING && !isDriving()
+        val canSearch = pcHack.plugged && levelFlow.phase == LevelFlow.Phase.PLAYING && !isDriving()
         val before = keySearch.progress
         val result = keySearch.update(dt, pt.x, pt.y, pressed, carHeld, canSearch)
         if (keySearch.target >= 0 && keySearch.progress > before) {
@@ -1142,8 +1161,10 @@ class GameEngine(
             levelNotice      = levelNotice,
             stationPhase     = siege.phase,
             copsDefeated     = siege.kills.coerceAtMost(StationSiege.GOAL),
-            carPrompt        = if (levelFlow.level == STATION_LEVEL) { if (keySearch.target >= 0) CarPrompt.SEARCH else CarPrompt.NONE } else carSystem.prompt,
-            carProgress      = if (levelFlow.level == STATION_LEVEL) keySearch.progress else carSystem.progress,
+            carPrompt        = if (levelFlow.level == STATION_LEVEL) {
+                                   if (pcHack.near) CarPrompt.USB else if (keySearch.target >= 0) CarPrompt.SEARCH else CarPrompt.NONE
+                               } else carSystem.prompt,
+            carProgress      = if (levelFlow.level == STATION_LEVEL) { if (pcHack.near) pcHack.progress else keySearch.progress } else carSystem.progress,
             searchEmpty      = searchEmpty,
             carHealth        = carSystem.drivenHealth(world),
             carLook          = carSystem.promptLook,
@@ -1318,6 +1339,7 @@ class GameEngine(
             )
         }
 
+        renderBuffer.usbPlugged = pcHack.plugged
         renderBuffer.cellOpenFrac = if (dogFreed) 1f else if (cellOpening) (cellOpenTime / CELL_OPEN_SECONDS).coerceIn(0.01f, 1f) else 0f
         val scale = Levels.of(levelFlow.level).imageScale
         for ((cid, car) in world.cars) {

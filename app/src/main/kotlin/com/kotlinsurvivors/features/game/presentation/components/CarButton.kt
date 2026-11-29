@@ -79,6 +79,7 @@ fun CarButton(
                 CarPrompt.LOCKPICK -> stringResource(R.string.car_lockpick)
                 CarPrompt.ENTER    -> stringResource(R.string.car_enter)
                 CarPrompt.SEARCH   -> stringResource(R.string.search_button)
+                CarPrompt.USB      -> stringResource(R.string.usb_button)
                 else               -> stringResource(R.string.car_exit)
             }
             Box(
@@ -96,7 +97,7 @@ fun CarButton(
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center
             ) {
-                if ((prompt == CarPrompt.LOCKPICK || prompt == CarPrompt.SEARCH) && progress > 0f) {
+                if ((prompt == CarPrompt.LOCKPICK || prompt == CarPrompt.SEARCH || prompt == CarPrompt.USB) && progress > 0f) {
                     Canvas(modifier = Modifier.size(98.dp)) {
                         drawArc(
                             color = Ink, startAngle = -90f, sweepAngle = 360f * progress.coerceIn(0f, 1f),
@@ -110,6 +111,7 @@ fun CarButton(
                 }
                 when (prompt) {
                     CarPrompt.SEARCH   -> PixelIcon(MAGNIFIER)
+                    CarPrompt.USB      -> PixelIcon(USB_STICK)
                     CarPrompt.LOCKPICK -> PixelIcon(LOCKPICK)
                     else -> if (carSheet != null && carLook >= 0 && (carLook + 1) * LevelCars.CELL_W <= carSheet.width) {
                         CarIcon(carSheet, carLook, goingIn = prompt != CarPrompt.EXIT)
@@ -143,7 +145,7 @@ private fun rememberCarSheet(): ImageBitmap? {
 }
 
 // Pixel-art icons, one character per pixel: '.' empty, 'o' outline, 'g'/'G' glass, 'w' glint, 'h'/'H' wood,
-// 's'/'S' steel, 'b'/'B' brass, 'y' bright rim.
+// 's'/'S' steel, 'b'/'B' brass, 'y' bright rim, 'u'/'U' blue plastic.
 private val MAGNIFIER = listOf(
     "......................",
     "....oooooooooo........",
@@ -194,6 +196,31 @@ private val LOCKPICK = listOf(
     "......................"
 )
 
+private val USB_STICK = listOf(
+    "......................",
+    "......oooooooooo......",
+    "......oSSSSSSSSo......",
+    "......oSSSSSSSSo......",
+    "......oSsoooosSo......",
+    "......oSsossosSo......",
+    "......oSssssssSo......",
+    ".....ooSssssssSoo.....",
+    ".....oUSSSSSSSSUo.....",
+    ".....oUSSSSSSSSUo.....",
+    ".....oUuwuuuuuUUo.....",
+    ".....oUuGuuuuuUUo.....",
+    ".....oUuGuuuuuUUo.....",
+    ".....oUuGuuuuuUUo.....",
+    ".....oUuGuuuuuUUo.....",
+    ".....oUuuwwwuuUUo.....",
+    ".....oUuuuuuuuUUo.....",
+    ".....oUuuuoouuUUo.....",
+    ".....ooUUUUUUUUoo.....",
+    "......oUUUUUUUUo......",
+    "......oooooooooo......",
+    "......................"
+)
+
 private fun pixelColor(c: Char): Color? = when (c) {
     'o' -> Ink
     'g' -> Color(0xFF96E2F0)
@@ -206,6 +233,8 @@ private fun pixelColor(c: Char): Color? = when (c) {
     'b' -> Color(0xFFECB840)
     'B' -> Color(0xFF9E6E1C)
     'y' -> Color(0xFFE8EEF6)
+    'u' -> Color(0xFF3A7AE0)
+    'U' -> Color(0xFF1E4A9C)
     else -> null
 }
 

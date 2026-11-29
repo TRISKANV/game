@@ -52,6 +52,14 @@ object Level3 {
     val SPOT_X = floatArrayOf(480.0f, 200.0f, 480.0f, 360.0f, 1000.0f, 808.0f, 1224.0f, 1000.0f, 1644.0f, 1484.0f, 1830.0f, 1024.0f, 1810.0f, 1660.0f)
     val SPOT_Y = floatArrayOf(744.0f, 1310.0f, 1310.0f, 1476.0f, 456.0f, 430.0f, 430.0f, 632.0f, 524.0f, 656.0f, 684.0f, 1512.0f, 1370.0f, 1720.0f)
 
+    /** The PC where the USB goes in (interrogation room): where the player stands, its USB socket and its screen. */
+    const val PC_X = 1476.0f
+    const val PC_Y = 454.0f
+    const val PC_PORT_X = 1484.0f
+    const val PC_PORT_Y = 316.0f
+    const val PC_SCREEN_X = 1446.0f
+    const val PC_SCREEN_Y = 318.0f
+
     /** Where reinforcements come in during the siege: x, y pairs in world pixels. */
     val REINFORCEMENTS: FloatArray = floatArrayOf(
         208.0f, 976.0f,
