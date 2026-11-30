@@ -81,6 +81,7 @@ fun CarButton(
                 CarPrompt.SEARCH   -> stringResource(R.string.search_button)
                 CarPrompt.USB      -> stringResource(R.string.usb_button)
                 CarPrompt.SHOP     -> stringResource(R.string.shop_button)
+                CarPrompt.CASINO   -> stringResource(R.string.casino_button)
                 else               -> stringResource(R.string.car_exit)
             }
             Box(
@@ -114,6 +115,7 @@ fun CarButton(
                     CarPrompt.SEARCH   -> PixelIcon(MAGNIFIER)
                     CarPrompt.USB      -> PixelIcon(USB_STICK)
                     CarPrompt.SHOP     -> PixelIcon(SHIRT)
+                    CarPrompt.CASINO   -> PixelIcon(DICE)
                     CarPrompt.LOCKPICK -> PixelIcon(LOCKPICK)
                     else -> if (carSheet != null && carLook >= 0 && (carLook + 1) * LevelCars.CELL_W <= carSheet.width) {
                         CarIcon(carSheet, carLook, goingIn = prompt != CarPrompt.EXIT)
@@ -220,6 +222,31 @@ private val USB_STICK = listOf(
     ".....ooUUUUUUUUoo.....",
     "......oUUUUUUUUo......",
     "......oooooooooo......",
+    "......................"
+)
+
+private val DICE = listOf(
+    "......................",
+    "...oooooooooooooooo...",
+    "..orrrrrrrrrrrrrrrRo..",
+    ".orrrrrrrrrrrrrrrrrRo.",
+    ".orwwrrrrrrrrrrrrrrRo.",
+    ".orwwrrrrrrrrrrrrwwRo.",
+    ".orrrrrrrrrrrrrrrwwRo.",
+    ".orrrrrrrrrrrrrrrrrRo.",
+    ".orrrrrrrrrrrrrrrrrRo.",
+    ".orrrrrrrrwwrrrrrrrRo.",
+    ".orrrrrrrrwwrrrrrrrRo.",
+    ".orrrrrrrrrrrrrrrrrRo.",
+    ".orrrrrrrrrrrrrrrrrRo.",
+    ".orwwrrrrrrrrrrrrrrRo.",
+    ".orwwrrrrrrrrrrrrwwRo.",
+    ".orrrrrrrrrrrrrrrwwRo.",
+    ".orrrrrrrrrrrrrrrrrRo.",
+    "..oRRRRRRRRRRRRRRRRo..",
+    "...oooooooooooooooo...",
+    "......................",
+    "......................",
     "......................"
 )
 

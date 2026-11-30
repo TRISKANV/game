@@ -75,7 +75,9 @@ class GameEngine(
     private val loadStationMap: suspend () -> LevelMap? = { null },
     private val loadCityMap: suspend () -> LevelMap? = { null },
     /** Decides where the keys of the station are hidden; fixed in tests. */
-    private val keyRandom: Random = Random.Default
+    private val keyRandom: Random = Random.Default,
+    /** Decides the games of the casino; fixed in tests. */
+    private val casinoRandom: Random = Random.Default
 ) {
     companion object {
         const val TARGET_FPS     = 60
@@ -140,6 +142,13 @@ class GameEngine(
     @Volatile private var wardrobeOpen = false
     private val wardrobeCommands = java.util.concurrent.ConcurrentLinkedQueue<WardrobeCommand>()
     private var lastEmittedWardrobe = -1
+    @Volatile private var casinoOpen = false
+    private val casinoCommands = java.util.concurrent.ConcurrentLinkedQueue<CasinoCommand>()
+    private var casinoResult = CasinoResult()
+    /** A chest won at the casino that has not come out yet: it opens when the screen has shown the result. */
+    private var casinoChestDue = false
+    private var lastEmittedCasino = -1
+    private var lastEmittedCasinoOpen = false
     private var lastEmittedWardrobeOpen = false
     /** Seconds the player has spent in front of the wanted poster, and whether the officers already know him. */
     private var posterTimer = 0f
@@ -277,7 +286,8 @@ class GameEngine(
                         openRouletteIfRequested()
                         finishChestIfSeen()
                         applyWardrobeCommands()
-                        if (!isPaused && !pendingLevelUp && pendingChest == null && !wardrobeOpen) {
+                        applyCasinoCommands()
+                        if (!isPaused && !pendingLevelUp && pendingChest == null && !wardrobeOpen && !casinoOpen) {
                             tick(FIXED_DT)
                         }
                         accumulator -= FIXED_DT
@@ -438,6 +448,10 @@ class GameEngine(
         wardrobe.reset()
         wardrobeOpen = false
         wardrobeCommands.clear()
+        casinoOpen = false
+        casinoCommands.clear()
+        casinoResult = CasinoResult()
+        casinoChestDue = false
         chiefId              = -1
         companionId          = -1
         cellKeyHeld          = false
@@ -576,6 +590,7 @@ class GameEngine(
             carSystem.update(world, dt, input, pressed, carHeld)
             if (levelFlow.level == STATION_LEVEL) { usePc(dt, pressed); searchTheStation(dt, pressed) }
             if (pressed && canEnterClothesShop()) { wardrobeOpen = true; CrashLogger.log("WARDROBE opened") }
+            if (pressed && canEnterCasino()) { casinoOpen = true; CrashLogger.log("CASINO opened") }
             // at the wheel the car goes where the stick says; the character himself stands still
             movementSystem.update(world, dt, if (isDriving()) JoystickState() else input)
             carSystem.keepDriverInCar(world)
@@ -901,11 +916,61 @@ class GameEngine(
     }
 
     /** The player stands at the open door of the clothes shop and nobody is after him. */
-    private fun canEnterClothesShop(): Boolean {
-        if (levelFlow.level != CITY_LEVEL || wardrobeOpen || cityChase.phase == CityChase.Phase.CHASE) return false
+    private fun canEnterClothesShop(): Boolean = canUseDoor(Level4.CLOTHES_DOOR_X, Level4.CLOTHES_DOOR_Y)
+
+    /** The player stands at the open door of the casino and nobody is after him. */
+    private fun canEnterCasino(): Boolean = canUseDoor(Level4.CASINO_DOOR_X, Level4.CASINO_DOOR_Y)
+
+    /** Standing at the foot of an open door of the city, with nothing else on screen and the city calm. */
+    private fun canUseDoor(doorX: Float, doorY: Float): Boolean {
+        if (levelFlow.level != CITY_LEVEL || wardrobeOpen || casinoOpen || cityChase.phase == CityChase.Phase.CHASE) return false
         if (levelFlow.phase != LevelFlow.Phase.PLAYING || pendingChest != null || pendingLevelUp) return false
         val t = world.transforms[world.getPlayerEntity()] ?: return false
-        return Math.abs(t.x - Level4.CLOTHES_DOOR_X) <= SHOP_DOOR_REACH_X && t.y - Level4.CLOTHES_DOOR_Y in -SHOP_DOOR_REACH_UP..SHOP_DOOR_REACH_DOWN
+        return Math.abs(t.x - doorX) <= SHOP_DOOR_REACH_X && t.y - doorY in -SHOP_DOOR_REACH_UP..SHOP_DOOR_REACH_DOWN
+    }
+
+    /** Something asked from the casino screen. Safe to call from the UI thread. */
+    fun casinoCommand(command: CasinoCommand) {
+        casinoCommands.add(command)
+    }
+
+    private fun applyCasinoCommands() {
+        while (true) {
+            val command = casinoCommands.poll() ?: return
+            if (!casinoOpen) continue
+            when (command) {
+                CasinoCommand.PullLever -> play(CasinoRules.SLOTS_BET) {
+                    val r = CasinoRules.spinSlots(casinoRandom)
+                    CasinoResult(casinoResult.spin + 1, 1, r.reels[0].ordinal, r.reels[1].ordinal, r.reels[2].ordinal, 0, CasinoRules.SLOTS_BET, r.payout, r.chest)
+                }
+                is CasinoCommand.Spin -> play(CasinoRules.ROULETTE_BET) {
+                    val r = CasinoRules.spinRoulette(command.bet, casinoRandom)
+                    CasinoResult(casinoResult.spin + 1, 2, command.bet.ordinal, 0, 0, r.number, CasinoRules.ROULETTE_BET, r.payout, r.chest)
+                }
+                CasinoCommand.Shown -> releaseCasinoChest()
+                CasinoCommand.Leave -> { releaseCasinoChest(); casinoOpen = false; CrashLogger.log("CASINO closed") }
+            }
+        }
+    }
+
+    /** Takes the bet, plays and pays. Nothing happens if he cannot pay or a chest is still waiting to come out. */
+    private fun play(bet: Int, game: () -> CasinoResult) {
+        val player = world.players[world.getPlayerEntity()] ?: return
+        if (player.coins < bet || casinoChestDue || pendingChest != null) return
+        player.coins -= bet
+        val result = game()
+        player.coins += result.payout
+        casinoResult = result
+        casinoChestDue = result.chest
+        sounds.play(if (result.chest || result.payout > bet) Sound.WAVE_CLEAR else Sound.UI_CLICK)
+        CrashLogger.log("CASINO game=${result.game} bet=$bet payout=${result.payout} chest=${result.chest}")
+    }
+
+    /** The chest won at the casino comes out through the same screen as the boss chests. */
+    private fun releaseCasinoChest() {
+        if (!casinoChestDue) return
+        casinoChestDue = false
+        openChest()
     }
 
     /** Something asked from the fitting room screen: buy, put on, or leave. Safe to call from the UI thread. */
@@ -1232,7 +1297,9 @@ class GameEngine(
             (pendingChest != null) != lastEmittedChest ||
             levelUpsWaiting != lastEmittedLevelUpsWaiting ||
             wardrobe.revision != lastEmittedWardrobe ||
-            wardrobeOpen != lastEmittedWardrobeOpen
+            wardrobeOpen != lastEmittedWardrobeOpen ||
+            casinoResult.spin != lastEmittedCasino ||
+            casinoOpen != lastEmittedCasinoOpen
         if (!tickedSinceEmit && !flagsChanged) return
         tickedSinceEmit           = false
         hasEmitted                = true
@@ -1242,6 +1309,8 @@ class GameEngine(
         lastEmittedLevelUpsWaiting = levelUpsWaiting
         lastEmittedWardrobe = wardrobe.revision
         lastEmittedWardrobeOpen = wardrobeOpen
+        lastEmittedCasino = casinoResult.spin
+        lastEmittedCasinoOpen = casinoOpen
 
         val pid    = world.getPlayerEntity()
         val player = world.players[pid]
@@ -1271,6 +1340,8 @@ class GameEngine(
             stationPhase     = siege.phase,
             copsDefeated     = siege.kills.coerceAtMost(StationSiege.GOAL),
             wardrobeOpen     = wardrobeOpen,
+            casinoOpen       = casinoOpen,
+            casinoResult     = casinoResult,
             outfitHood       = wardrobe.hood,
             outfitHead       = wardrobe.head,
             outfitFace       = wardrobe.face,
@@ -1280,7 +1351,7 @@ class GameEngine(
             cityKills        = if (cityChase.phase == CityChase.Phase.CHASE) cityChase.kills.coerceAtMost(CityChase.GOAL) else -1,
             carPrompt        = if (levelFlow.level == STATION_LEVEL) {
                                    if (pcHack.near) CarPrompt.USB else if (keySearch.target >= 0) CarPrompt.SEARCH else CarPrompt.NONE
-                               } else if (canEnterClothesShop()) CarPrompt.SHOP else carSystem.prompt,
+                               } else if (canEnterClothesShop()) CarPrompt.SHOP else if (canEnterCasino()) CarPrompt.CASINO else carSystem.prompt,
             carProgress      = if (levelFlow.level == STATION_LEVEL) { if (pcHack.near) pcHack.progress else keySearch.progress } else carSystem.progress,
             searchEmpty      = searchEmpty,
             carHealth        = carSystem.drivenHealth(world),

@@ -16,7 +16,7 @@ object Level4 {
     const val BRIDGE_Y0      = 1216.0f
     const val BRIDGE_Y1      = 1440.0f
 
-    /** Where the player stands to use each door (foot of its facade). Only the clothes shop is open; the others open in later versions. */
+    /** Where the player stands to use each door (foot of its facade). The clothes shop and the casino are open; the others open in later versions. */
     const val CLOTHES_DOOR_X = 732.0f
     const val CLOTHES_DOOR_Y = 1152.0f
     const val CASINO_DOOR_X = 1888.0f

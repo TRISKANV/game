@@ -84,7 +84,7 @@ fun WardrobeOverlay(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.wardrobe_title), color = WdGold, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                Preview(atlas, hood, head, face)
+                WardrobePreview(atlas, hood, head, face)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PixelIcon("coin", 16.dp)
                     Text("$coins", color = WdGold, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
@@ -99,20 +99,20 @@ fun WardrobeOverlay(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Section(stringResource(R.string.wardrobe_hood)) {
-                    for (i in 0 until Wardrobe.Slot.HOOD.count) Item(
+                WardrobeSection(stringResource(R.string.wardrobe_hood)) {
+                    for (i in 0 until Wardrobe.Slot.HOOD.count) WardrobeItem(
                         label = stringResource(WdHoodNames[i]), swatch = WdHoodSwatch[i], price = shop.price(Wardrobe.Slot.HOOD, i),
                         owned = (ownedHoods shr i) and 1 == 1, worn = hood == i, affordable = coins >= shop.price(Wardrobe.Slot.HOOD, i)
                     ) { act(onCommand, Wardrobe.Slot.HOOD, i, (ownedHoods shr i) and 1 == 1) }
                 }
-                Section(stringResource(R.string.wardrobe_head)) {
-                    for (i in 0 until Wardrobe.Slot.HEAD.count) Item(
+                WardrobeSection(stringResource(R.string.wardrobe_head)) {
+                    for (i in 0 until Wardrobe.Slot.HEAD.count) WardrobeItem(
                         label = stringResource(WdHeadNames[i]), swatch = null, price = shop.price(Wardrobe.Slot.HEAD, i),
                         owned = (ownedHeads shr i) and 1 == 1, worn = head == i, affordable = coins >= shop.price(Wardrobe.Slot.HEAD, i)
                     ) { act(onCommand, Wardrobe.Slot.HEAD, i, (ownedHeads shr i) and 1 == 1) }
                 }
-                Section(stringResource(R.string.wardrobe_face)) {
-                    for (i in 0 until Wardrobe.Slot.FACE.count) Item(
+                WardrobeSection(stringResource(R.string.wardrobe_face)) {
+                    for (i in 0 until Wardrobe.Slot.FACE.count) WardrobeItem(
                         label = stringResource(WdFaceNames[i]), swatch = null, price = shop.price(Wardrobe.Slot.FACE, i),
                         owned = (ownedFaces shr i) and 1 == 1, worn = face == i, affordable = coins >= shop.price(Wardrobe.Slot.FACE, i)
                     ) { act(onCommand, Wardrobe.Slot.FACE, i, (ownedFaces shr i) and 1 == 1) }
@@ -127,7 +127,7 @@ private fun act(onCommand: (WardrobeCommand) -> Unit, slot: Wardrobe.Slot, index
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun WardrobeSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, color = WdDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
@@ -135,7 +135,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Item(label: String, swatch: Color?, price: Int, owned: Boolean, worn: Boolean, affordable: Boolean, onTap: () -> Unit) {
+private fun WardrobeItem(label: String, swatch: Color?, price: Int, owned: Boolean, worn: Boolean, affordable: Boolean, onTap: () -> Unit) {
     val border = if (worn) WdGood else WdFrame
     val usable = owned || affordable
     Column(
@@ -161,7 +161,7 @@ private fun Item(label: String, swatch: Color?, price: Int, owned: Boolean, worn
 
 /** The character on the standing frame facing the viewer, with the hoodie and the pieces he wears now. */
 @Composable
-private fun Preview(atlas: SpriteAtlas?, hood: Int, head: Int, face: Int) {
+private fun WardrobePreview(atlas: SpriteAtlas?, hood: Int, head: Int, face: Int) {
     val sheets = remember(atlas) { atlas?.let { a -> a.hoods.map { it.asImageBitmap() } } }
     val gear = remember(atlas) { atlas?.gear?.asImageBitmap() }
     Canvas(modifier = Modifier.width(104.dp).height(136.dp).background(Color(0xFF1C2230), RoundedCornerShape(3.dp)).border(2.dp, WdFrame, RoundedCornerShape(3.dp))) {

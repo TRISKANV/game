@@ -1,5 +1,6 @@
 package com.kotlinsurvivors.features.game.domain.model
 
+import com.kotlinsurvivors.engine.CasinoResult
 import com.kotlinsurvivors.engine.ecs.systems.EventKind
 import com.kotlinsurvivors.engine.rendering.RenderSnapshot
 import com.kotlinsurvivors.engine.ecs.systems.GameEvent
@@ -17,7 +18,7 @@ enum class StationPhase { QUIET, SIEGE, CHIEF, KEY, OPEN }
 
 /** What the car button offers right now: nothing, picking a lock (hold), getting into an open car, or getting out. */
 /** What the button at the bottom right does: pick a lock, get in or out of a car, search a place in the station, or plug the USB into the station's PC. */
-enum class CarPrompt { NONE, LOCKPICK, ENTER, EXIT, SEARCH, USB, SHOP }
+enum class CarPrompt { NONE, LOCKPICK, ENTER, EXIT, SEARCH, USB, SHOP, CASINO }
 
 /**
  * Immutable snapshot of the game state emitted by GameEngine each frame.
@@ -61,6 +62,9 @@ data class GameState(
     val cityKills        : Int            = -1,
     /** The fitting room of the clothes shop is open: the game waits. */
     val wardrobeOpen     : Boolean        = false,
+    /** The casino screen is open: the game waits. [casinoResult] is the last thing that came out of a game. */
+    val casinoOpen       : Boolean        = false,
+    val casinoResult     : CasinoResult   = CasinoResult(),
     /** What he wears (index per slot, see Wardrobe) and what he owns (one bit per index). */
     val outfitHood       : Int            = 0,
     val outfitHead       : Int            = 0,
@@ -140,6 +144,7 @@ data class GameState(
             secondsWithoutHit == other.secondsWithoutHit &&
             // the fitting room changes things while the clock is stopped
             wardrobeOpen == other.wardrobeOpen &&
+            casinoOpen == other.casinoOpen && casinoResult == other.casinoResult &&
             outfitHood == other.outfitHood && outfitHead == other.outfitHead && outfitFace == other.outfitFace &&
             ownedHoods == other.ownedHoods && ownedHeads == other.ownedHeads && ownedFaces == other.ownedFaces
         // renderSnapshot intentionally excluded — changes every frame

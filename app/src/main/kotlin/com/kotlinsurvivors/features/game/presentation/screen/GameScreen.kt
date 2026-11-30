@@ -237,6 +237,11 @@ fun GameScreen(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = blackness)))
         }
 
+        // ── The casino: the game waits; a chest won there comes out through the chest screen below ──
+        if (gameState.casinoOpen) {
+            CasinoOverlay(coins = gameState.playerCoins, result = gameState.casinoResult, onCommand = viewModel::casinoCommand)
+        }
+
         // ── A boss chest was opened: the game waits while the player sees what it holds ──
         gameState.chestReward?.let { reward ->
             ChestOverlay(reward = reward, onFinished = viewModel::confirmChest)
@@ -254,7 +259,7 @@ fun GameScreen(
         }
 
         // ── The car: pick a lock, get in, get out, and the health of the car being driven ──
-        if (!gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp && !gameState.wardrobeOpen) {
+        if (!gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp && !gameState.wardrobeOpen && !gameState.casinoOpen) {
             CarButton(
                 prompt    = gameState.carPrompt,
                 progress  = gameState.carProgress,

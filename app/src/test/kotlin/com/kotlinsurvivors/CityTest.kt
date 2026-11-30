@@ -1,6 +1,8 @@
 package com.kotlinsurvivors
 
 import com.kotlinsurvivors.engine.CityChase
+import com.kotlinsurvivors.engine.CasinoCommand
+import com.kotlinsurvivors.engine.CasinoRules
 import com.kotlinsurvivors.engine.GameEngine
 import com.kotlinsurvivors.engine.Wardrobe
 import com.kotlinsurvivors.engine.WardrobeCommand
@@ -183,9 +185,9 @@ class CityTest {
         throw AssertionError("timed out waiting for $what")
     }
 
-    private fun startInTheCity(): GameEngine {
+    private fun startInTheCity(casinoRandom: kotlin.random.Random = kotlin.random.Random.Default): GameEngine {
         val e = GameEngine(1280f, 720f, loadLevelMap = { levelOne() }, laboratory = true,
-            loadNextLevelMap = { levelTwo() }, loadStationMap = { station() }, loadCityMap = { city() })
+            loadNextLevelMap = { levelTwo() }, loadStationMap = { station() }, loadCityMap = { city() }, casinoRandom = casinoRandom)
         engine = e
         e.start(scope)
         waitFor("engine running") { e.world.getPlayerEntity() != -1 }
@@ -306,5 +308,84 @@ class CityTest {
         press(e)
         Thread.sleep(300)
         assertFalse(e.gameState.value.wardrobeOpen)
+    }
+
+    // ── the casino ───────────────────────────────────────────────────────────
+
+    /** A random source that always comes up with the lowest value: the zero of the wheel and the first symbol (the chest) of the reels. */
+    private val alwaysZero = object : kotlin.random.Random() { override fun nextBits(bitCount: Int) = 0 }
+
+    private fun atTheCasinoDoor(e: GameEngine) {
+        e.world.transforms[e.world.getPlayerEntity()]!!.let { it.x = Level4.CASINO_DOOR_X; it.y = Level4.CASINO_DOOR_Y + 40f }
+        waitFor("the button of the casino") { e.gameState.value.carPrompt == CarPrompt.CASINO }
+    }
+
+    @Test fun theCasinoOpensAtItsDoorAndTheGameWaitsInside() {
+        val e = startInTheCity()
+        atTheCasinoDoor(e)
+        press(e)
+        waitFor("the casino") { e.gameState.value.casinoOpen }
+        val frozenAt = e.gameState.value.elapsedTime
+        Thread.sleep(500)
+        assertEquals(frozenAt, e.gameState.value.elapsedTime, 0.001f)
+        e.casinoCommand(CasinoCommand.Leave)
+        waitFor("closed") { !e.gameState.value.casinoOpen }
+        waitFor("running again") { e.gameState.value.elapsedTime > frozenAt + 0.3f }
+    }
+
+    @Test fun aBetNeedsTheCoinsAndTakesThemWhenPlayed() {
+        val e = startInTheCity(alwaysZero)
+        val pid = e.world.getPlayerEntity()
+        atTheCasinoDoor(e); press(e)
+        waitFor("the casino") { e.gameState.value.casinoOpen }
+        e.world.players[pid]!!.coins = CasinoRules.ROULETTE_BET - 1
+        e.casinoCommand(CasinoCommand.Spin(CasinoRules.Color.RED))
+        Thread.sleep(300)
+        assertEquals("not enough coins: nothing is played", 0, e.gameState.value.casinoResult.spin)
+        assertEquals(CasinoRules.ROULETTE_BET - 1, e.world.players[pid]!!.coins)
+
+        e.world.players[pid]!!.coins = 100
+        e.casinoCommand(CasinoCommand.Spin(CasinoRules.Color.RED))      // the wheel always stops on the zero: red loses
+        waitFor("the spin") { e.gameState.value.casinoResult.spin == 1 }
+        val r = e.gameState.value.casinoResult
+        assertEquals(0, r.number); assertEquals(0, r.payout); assertFalse(r.chest)
+        assertEquals(70, e.world.players[pid]!!.coins)
+        assertEquals(70, e.gameState.value.playerCoins)
+    }
+
+    @Test fun aChestWonAtTheCasinoComesOutThroughTheChestScreenOnlyOnceShown() {
+        val e = startInTheCity(alwaysZero)
+        val pid = e.world.getPlayerEntity()
+        atTheCasinoDoor(e); press(e)
+        waitFor("the casino") { e.gameState.value.casinoOpen }
+        e.world.players[pid]!!.coins = 100
+        e.casinoCommand(CasinoCommand.Spin(CasinoRules.Color.GREEN))    // the zero: a chest
+        waitFor("the spin") { e.gameState.value.casinoResult.chest }
+        assertEquals("the coins of the bet are gone", 70, e.world.players[pid]!!.coins)
+        Thread.sleep(300)
+        assertEquals("the chest waits until the screen has shown the result", null, e.gameState.value.chestReward)
+        e.casinoCommand(CasinoCommand.Spin(CasinoRules.Color.RED))
+        Thread.sleep(300)
+        assertEquals("no new game while a chest is due", 1, e.gameState.value.casinoResult.spin)
+
+        e.casinoCommand(CasinoCommand.Shown)
+        waitFor("the chest") { e.gameState.value.chestReward != null }
+        e.confirmChest()
+        waitFor("the chest is done") { e.gameState.value.chestReward == null }
+        assertTrue(e.gameState.value.casinoOpen)
+    }
+
+    @Test fun theSlotsPayAndTheChestSymbolsGiveAChest() {
+        val e = startInTheCity(alwaysZero)
+        val pid = e.world.getPlayerEntity()
+        atTheCasinoDoor(e); press(e)
+        waitFor("the casino") { e.gameState.value.casinoOpen }
+        e.world.players[pid]!!.coins = 50
+        e.casinoCommand(CasinoCommand.PullLever)                         // three chests on the reels
+        waitFor("the pull") { e.gameState.value.casinoResult.spin == 1 }
+        val r = e.gameState.value.casinoResult
+        assertEquals(1, r.game); assertTrue(r.chest)
+        assertEquals(CasinoRules.Symbol.CHEST.ordinal, r.reel1)
+        assertEquals(50 - CasinoRules.SLOTS_BET, e.world.players[pid]!!.coins)
     }
 }

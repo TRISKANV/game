@@ -80,6 +80,11 @@ class GameViewModel @Inject constructor(
         engine?.confirmChest()
     }
 
+    /** The casino screen asked to play, to show the result as done, or to leave. */
+    fun casinoCommand(command: com.kotlinsurvivors.engine.CasinoCommand) {
+        engine?.casinoCommand(command)
+    }
+
     /** The fitting room asked to buy something, put it on, or leave. */
     fun wardrobeCommand(command: com.kotlinsurvivors.engine.WardrobeCommand) {
         engine?.wardrobeCommand(command)
