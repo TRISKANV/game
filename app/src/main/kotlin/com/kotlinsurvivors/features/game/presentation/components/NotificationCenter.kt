@@ -141,6 +141,9 @@ fun levelNotice(context: Context, notice: LevelNotice): Notice = when (notice) {
     LevelNotice.DOG_LOCKED   -> make("level_dog_locked", "alert", R.string.level_dog_locked_title, R.string.level_dog_locked_sub, Gold, context)
     LevelNotice.DOG_FREED    -> make("level_dog", "check", R.string.level_dog_title, R.string.level_dog_sub, Green, context)
     LevelNotice.STATION_OPEN -> make("level_station_open", "check", R.string.level_station_open, R.string.level_station_open_sub, Green, context)
+    LevelNotice.CITY         -> make("level_city", "alert", R.string.level_city_title, R.string.level_city_sub, Gold, context)
+    LevelNotice.CITY_ALARM   -> make("level_city_alarm", "alert", R.string.level_city_alarm_title, R.string.level_city_alarm_sub, Red, context, urgent = true)
+    LevelNotice.CITY_CLEAR   -> make("level_city_clear", "check", R.string.level_city_clear_title, R.string.level_city_clear_sub, Green, context)
 }
 
 fun eventNotice(context: Context, kind: EventKind): Notice {
@@ -183,6 +186,12 @@ fun objectiveNotice(context: Context, phase: StationPhase, copsDefeated: Int, go
         else -> return null
     }
     return Notice(-1L - phase.ordinal, "objective_${phase.name}", icon, title, sub, Red)
+}
+
+/** The goal shown while the whole city is after the player: how many officers have fallen. */
+fun cityObjectiveNotice(context: Context, kills: Int, goal: Int): Notice? {
+    if (kills < 0) return null
+    return Notice(-100L, "objective_CITY", "skull", context.getString(R.string.city_counter, kills, goal), context.getString(R.string.city_counter_sub), Red)
 }
 
 fun achievementNotice(context: Context, achievement: Achievement): Notice = Notice(

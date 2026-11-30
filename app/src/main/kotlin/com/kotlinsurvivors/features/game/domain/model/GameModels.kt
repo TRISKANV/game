@@ -7,7 +7,7 @@ import com.kotlinsurvivors.engine.ChestReward
 import com.kotlinsurvivors.engine.ecs.components.WeaponType
 
 /** A message about the way through the levels, shown for a few seconds as a notification. */
-enum class LevelNotice { EXIT_OPEN, LEVEL_TWO, STATION, ALARM, CHIEF_AWAKE, KEY_DROPPED, STATION_OPEN, CELL_KEY, DOG_FREED, DOG_LOCKED, EXIT_KEY, USB_PLUGGED }
+enum class LevelNotice { EXIT_OPEN, LEVEL_TWO, STATION, ALARM, CHIEF_AWAKE, KEY_DROPPED, STATION_OPEN, CELL_KEY, DOG_FREED, DOG_LOCKED, EXIT_KEY, USB_PLUGGED, CITY, CITY_ALARM, CITY_CLEAR }
 
 /** A search that found nothing: which kind of place (index into the station's list) and how many searches so far. */
 data class SearchEmpty(val kind: Int, val serial: Int)
@@ -57,6 +57,8 @@ data class GameState(
     /** The siege of the police station and how many officers have been put down in it. */
     val stationPhase     : StationPhase   = StationPhase.QUIET,
     val copsDefeated     : Int            = 0,
+    /** Officers put down in the chase of the city, or -1 while there is no chase there. */
+    val cityKills        : Int            = -1,
     /** The car button: what it offers, how far the lock is picked (0..1) and the health of the car being driven (-1 on foot). */
     val carPrompt        : CarPrompt      = CarPrompt.NONE,
     val carProgress      : Float          = 0f,

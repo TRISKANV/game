@@ -16,6 +16,14 @@ object Level2 {
     const val STATION_DOOR_RIGHT = 2576.0f
     const val STATION_DOOR_Y     = 960.0f
 
+    /** The bridge on the east end of the south road: past BRIDGE_X, between BRIDGE_Y0 and BRIDGE_Y1, the way into the city. */
+    const val BRIDGE_X   = 3008.0f
+    const val BRIDGE_Y0  = 2720.0f
+    const val BRIDGE_Y1  = 2912.0f
+    /** Where the player stands again when he comes back from the city. */
+    const val BRIDGE_RETURN_X = 2848.0f
+    const val BRIDGE_RETURN_Y = 2816.0f
+
     /** Lamp positions as x, y pairs in world pixels. */
     val LAMPS: FloatArray = floatArrayOf(
         1184.0f, 256.0f,

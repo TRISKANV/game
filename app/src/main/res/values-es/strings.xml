@@ -256,6 +256,14 @@
     <string name="level_station_open_sub">Salí por la recepción</string>
     <string name="siege_counter">POLICÍAS %1$d/%2$d</string>
     <string name="siege_counter_sub">La comisaría está sellada</string>
+    <string name="level_city_title">LA CIUDAD</string>
+    <string name="level_city_sub">Hay policías patrullando. Que no te vean</string>
+    <string name="level_city_alarm_title">¡TE VIERON!</string>
+    <string name="level_city_alarm_sub">Todos los policías de la ciudad van por vos</string>
+    <string name="level_city_clear_title">CIUDAD LIMPIA</string>
+    <string name="level_city_clear_sub">No queda nadie en las calles</string>
+    <string name="city_counter">POLICÍAS %1$d/%2$d</string>
+    <string name="city_counter_sub">Toda la ciudad te persigue</string>
     <string name="siege_chief_obj">VENCÉ AL COMISARIO</string>
     <string name="siege_chief_obj_sub">O encontrá la llave de la puerta de calle</string>
     <string name="siege_key_obj">BUSCÁ LA LLAVE</string>

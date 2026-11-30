@@ -34,6 +34,7 @@ import com.kotlinsurvivors.features.game.domain.model.Achievement
 import com.kotlinsurvivors.features.game.domain.model.GameState
 import com.kotlinsurvivors.features.game.domain.model.LevelNotice
 import com.kotlinsurvivors.features.game.domain.model.StationPhase
+import com.kotlinsurvivors.engine.CityChase
 import com.kotlinsurvivors.engine.StationSiege
 import com.kotlinsurvivors.engine.map.Levels
 import com.kotlinsurvivors.features.game.presentation.components.*
@@ -116,6 +117,7 @@ fun GameScreen(
             }
             ensure(levelNumber)
             if (levelNumber == 1) ensure(2)
+            if (levelNumber == 2) ensure(4)
         }
 
         // Settings that act on the game. Plain assignments, safe to repeat every frame.
@@ -212,7 +214,8 @@ fun GameScreen(
         // ── Notifications: one slot under the health bars; the siege objective shows in it between notices ──
         NotificationHost(
             queue     = notices,
-            objective = objectiveNotice(context, gameState.stationPhase, gameState.copsDefeated, StationSiege.GOAL),
+            objective = objectiveNotice(context, gameState.stationPhase, gameState.copsDefeated, StationSiege.GOAL)
+                ?: cityObjectiveNotice(context, gameState.cityKills, CityChase.GOAL),
             visible   = !gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp && gameState.chestReward == null,
             modifier  = Modifier.align(Alignment.TopStart)
         )

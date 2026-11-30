@@ -1431,7 +1431,7 @@ class GameRenderer(
 
     private companion object {
         /** Highest level number there is (the station). */
-        const val MAX_LEVELS = 3
+        const val MAX_LEVELS = 4
         const val NUMBER_CACHE_SIZE = 1000
         const val SHAKE_DURATION    = 0.25f
         /** A car with less health than this smokes. */

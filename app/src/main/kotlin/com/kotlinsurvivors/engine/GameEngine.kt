@@ -23,6 +23,7 @@ import com.kotlinsurvivors.features.game.domain.model.SearchEmpty
 import com.kotlinsurvivors.engine.map.Level1
 import com.kotlinsurvivors.engine.map.Level2
 import com.kotlinsurvivors.engine.map.Level3
+import com.kotlinsurvivors.engine.map.Level4
 import com.kotlinsurvivors.engine.map.LevelFlow
 import com.kotlinsurvivors.engine.map.LevelMap
 import com.kotlinsurvivors.engine.map.LevelSeam
@@ -72,6 +73,7 @@ class GameEngine(
     /** Collision grid of Level 2, read at the start of the run so crossing over never waits on a file. */
     private val loadNextLevelMap: suspend () -> LevelMap? = { null },
     private val loadStationMap: suspend () -> LevelMap? = { null },
+    private val loadCityMap: suspend () -> LevelMap? = { null },
     /** Decides where the keys of the station are hidden; fixed in tests. */
     private val keyRandom: Random = Random.Default
 ) {
@@ -92,6 +94,7 @@ class GameEngine(
         private const val CELL_HINT_REACH      = 190f      // close enough to see the dog behind the bars
         private const val CELL_DOOR_REACH      = 70f       // how close to the bars the player must stand with the key
         private const val STATION_LEVEL = 3
+        private const val CITY_LEVEL = 4
         private const val RIOT_SHARE = 0.18f
         private const val SIREN_EVERY_SECONDS = 2.4f
         private const val REINFORCEMENT_MIN_DISTANCE = 380f
@@ -125,6 +128,9 @@ class GameEngine(
     private val levelFlow = LevelFlow()
     private var nextLevelMap: LevelMap? = null
     private var stationMap: LevelMap? = null
+    private var cityMap: LevelMap? = null
+    /** The chase in the city: calm while the officers walk their beats, a chase once one has seen the player. */
+    private val cityChase = CityChase()
     /** Seconds the player has spent in front of the wanted poster, and whether the officers already know him. */
     private var posterTimer = 0f
     private var copsAlarmed = false
@@ -241,6 +247,7 @@ class GameEngine(
             initWorld(readPermanentLevels(), readLevelMap())
             nextLevelMap = readNextLevelMap()
             stationMap   = readStationMap()
+            cityMap      = readCityMap()
 
             var lastTime    = System.nanoTime()
             var accumulator = 0f
@@ -416,6 +423,7 @@ class GameEngine(
         copsAlarmed          = false
         movementSystem.copRoutes.clear()
         siege.reset()
+        cityChase.reset()
         chiefId              = -1
         companionId          = -1
         cellKeyHeld          = false
@@ -479,6 +487,16 @@ class GameEngine(
             throw e
         } catch (e: Exception) {
             CrashLogger.logCrash("loading the map of level 2", e)
+            null
+        }
+
+    private suspend fun readCityMap(): LevelMap? =
+        try {
+            loadCityMap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CrashLogger.logCrash("loading the map of the city", e)
             null
         }
 
@@ -548,7 +566,7 @@ class GameEngine(
             carSystem.keepDriverInCar(world)
             if (carSystem.consumeMapChange()) movementSystem.levelMap = carSystem.levelMap
             if (movementSystem.consumeAlarms() > 0) sounds.play(Sound.DOG_BARK)
-            if (movementSystem.consumeStationAlarm()) { sounds.play(Sound.EVENT_MINIBOSS); startSiege() }
+            if (movementSystem.consumeStationAlarm()) { sounds.play(Sound.EVENT_MINIBOSS); if (levelFlow.level == CITY_LEVEL) startCityChase() else startSiege() }
         } catch (e: Exception) {
             Log.e(TAG, "CRASH in movementSystem.update (frame $frameCount)", e)
             Log.e(TAG, world.getDiagnosticString()); throw e
@@ -589,9 +607,10 @@ class GameEngine(
 
         try {
             if (levelFlow.level == STATION_LEVEL) updateStation(dt)
+            if (levelFlow.level == CITY_LEVEL) updateCity(dt)
             spawnSystem.riotShare = if (levelFlow.level == 2 && siege.phase == StationPhase.OPEN) RIOT_SHARE else 0f
             settleRiots()
-            if (levelFlow.level != STATION_LEVEL && levelIsHostile()) {
+            if (levelFlow.level != STATION_LEVEL && levelFlow.level != CITY_LEVEL && levelIsHostile()) {
                 if (!laboratory && spawnSystem.update(world, dt, elapsedTime).bossSpawned) sounds.play(Sound.BOSS_APPEAR)
                 eventDirector.update(world, dt, elapsedTime, directorEvents)
                 announceEvents()
@@ -697,23 +716,26 @@ class GameEngine(
         movementSystem.copRoutes.clear()
 
         val info = Levels.of(to)
-        val map  = if (to == STATION_LEVEL) stationMap else nextLevelMap
+        val map  = when (to) { STATION_LEVEL -> stationMap; CITY_LEVEL -> cityMap; else -> nextLevelMap }
         movementSystem.levelMap = map
         spawnSystem.levelMap    = map
         carSystem.levelMap      = map
         carSystem.spawn(world, to)
         // coming back out of the station, the player stands in front of its door
         val outFromStation = to == 2 && from == STATION_LEVEL
+        val outFromCity = to == 2 && from == CITY_LEVEL
         val seamless = levelFlow.lastSwapSeamless
         val here = world.transforms[pid]
         val x = when {
             seamless       -> (here?.x ?: info.spawnX) + LevelSeam.DX
             outFromStation -> (Level2.STATION_DOOR_LEFT + Level2.STATION_DOOR_RIGHT) / 2f
+            outFromCity    -> Level2.BRIDGE_RETURN_X
             else           -> info.spawnX
         }
         val y = when {
             seamless       -> (here?.y ?: info.spawnY) + LevelSeam.DY
             outFromStation -> Level2.STATION_DOOR_Y + STATION_RETURN_BELOW
+            outFromCity    -> Level2.BRIDGE_RETURN_Y
             else           -> info.spawnY
         }
         if (seamless) seamCount++
@@ -729,10 +751,13 @@ class GameEngine(
             copsAlarmed = false
             spawnStationStaff()
             levelNotice = LevelNotice.STATION
+        } else if (to == CITY_LEVEL) {
+            spawnCityCops()
+            levelNotice = LevelNotice.CITY
         } else {
-            if (!outFromStation) spawnSystem.reset()
+            if (!outFromStation && !outFromCity) spawnSystem.reset()
             eventDirector.restartSchedule(elapsedTime)
-            levelNotice = if (outFromStation) null else LevelNotice.LEVEL_TWO
+            levelNotice = if (outFromStation || outFromCity) null else LevelNotice.LEVEL_TWO
         }
         levelNoticeTimer = if (levelNotice != null) LEVEL_NOTICE_SECONDS else 0f
         CrashLogger.log("LEVEL $to entered from $from at ${elapsedTime.toInt()}s, map=${if (map != null) "loaded" else "missing"}")
@@ -766,7 +791,7 @@ class GameEngine(
 
     /** Level 2 is peaceful on arrival: enemies only come once the station's siege is over (the key is taken). */
     private fun levelIsHostile(): Boolean =
-        laboratory || levelFlow.level != 2 || siege.phase == StationPhase.OPEN
+        laboratory || (levelFlow.level != 2 && levelFlow.level != CITY_LEVEL) || (levelFlow.level == 2 && siege.phase == StationPhase.OPEN)
 
     /** Whoever is in the station when the player comes in: the chief asleep on his sofa and the officers on their beats. */
     private fun spawnStationStaff() {
@@ -860,11 +885,37 @@ class GameEngine(
         if (wanted > 0) bringReinforcements(wanted)
     }
 
+    /** An officer of the city saw the player: all of them go after him and the reinforcements start to come. */
+    private fun startCityChase() {
+        if (!cityChase.alarm()) return
+        sirenTimer       = 0f
+        levelNotice      = LevelNotice.CITY_ALARM
+        levelNoticeTimer = LEVEL_NOTICE_SECONDS
+        CrashLogger.log("CITY chase begins at ${elapsedTime.toInt()}s")
+    }
+
+    private fun cityCleared() {
+        levelNotice      = LevelNotice.CITY_CLEAR
+        levelNoticeTimer = LEVEL_NOTICE_SECONDS
+        sounds.play(Sound.WAVE_CLEAR)
+        CrashLogger.log("CITY chase over at ${elapsedTime.toInt()}s")
+    }
+
+    /** What happens in the city from one frame to the next: the siren while the chase lasts and the waves of officers. */
+    private fun updateCity(dt: Float) {
+        if (cityChase.phase != CityChase.Phase.CHASE) return
+        sirenTimer -= dt
+        if (sirenTimer <= 0f) { sounds.play(Sound.SIREN); sirenTimer = SIREN_EVERY_SECONDS }
+        var alive = 0
+        for (enemy in world.enemies.values) if (enemy.type == EnemyType.COP) alive++
+        val wanted = cityChase.reinforcements(dt, alive)
+        if (wanted > 0) bringReinforcements(wanted, Level4.REINFORCEMENTS)
+    }
+
     /** New officers come through the doors of the rooms farthest from the player. */
-    private fun bringReinforcements(count: Int) {
+    private fun bringReinforcements(count: Int, spots: FloatArray = Level3.REINFORCEMENTS) {
         val pt   = world.transforms[world.getPlayerEntity()] ?: return
         val mult = spawnSystem.difficultyAt(elapsedTime)
-        val spots = Level3.REINFORCEMENTS
         val far = ArrayList<Int>()
         for (i in 0 until spots.size / 2) {
             val dx = spots[i * 2] - pt.x; val dy = spots[i * 2 + 1] - pt.y
@@ -882,7 +933,10 @@ class GameEngine(
     private fun siegeEvent(event: GameEvent) {
         when (event) {
             is GameEvent.EnemyKilled -> when (event.type) {
-                EnemyType.COP -> if (siege.copKilled()) wakeChiefNow()
+                EnemyType.COP -> when (levelFlow.level) {
+                    CITY_LEVEL -> if (cityChase.copKilled()) cityCleared()
+                    else       -> if (siege.copKilled()) wakeChiefNow()
+                }
                 EnemyType.CHIEF -> if (siege.chiefKilled()) {
                     levelNotice      = LevelNotice.KEY_DROPPED
                     levelNoticeTimer = LEVEL_NOTICE_SECONDS
@@ -1020,9 +1074,16 @@ class GameEngine(
     }
 
     /** The officers of the station, each on his beat. */
-    private fun spawnCops() {
+    private fun spawnCops() = spawnCops(Level3.COP_ROUTES)
+
+    /** The officers of the city, each on his beat, as long as nobody has seen the player yet. */
+    private fun spawnCityCops() {
+        if (cityChase.phase == CityChase.Phase.CALM) spawnCops(Level4.COP_ROUTES)
+    }
+
+    private fun spawnCops(routes: Array<FloatArray>) {
         val mult = spawnSystem.difficultyAt(elapsedTime)
-        for (route in Level3.COP_ROUTES) {
+        for (route in routes) {
             val id = EntityFactory.createEnemy(world, EnemyType.COP, route[0], route[1], mult)
             val enemy = world.enemies[id] ?: continue
             enemy.patrol = PatrolState.WALK
@@ -1161,6 +1222,7 @@ class GameEngine(
             levelNotice      = levelNotice,
             stationPhase     = siege.phase,
             copsDefeated     = siege.kills.coerceAtMost(StationSiege.GOAL),
+            cityKills        = if (cityChase.phase == CityChase.Phase.CHASE) cityChase.kills.coerceAtMost(CityChase.GOAL) else -1,
             carPrompt        = if (levelFlow.level == STATION_LEVEL) {
                                    if (pcHack.near) CarPrompt.USB else if (keySearch.target >= 0) CarPrompt.SEARCH else CarPrompt.NONE
                                } else carSystem.prompt,

@@ -132,10 +132,15 @@ class LevelTwoTest {
     @Test fun levelTwoBorderIsSolidAndTheStartIsFree() {
         val map = levelTwo()
         val n = Level2.CELLS
-        // the north edge is the street coming from Level 1 (see LevelSeam), so only the other three edges are walls
+        // the north edge is the street coming from Level 1 (see LevelSeam) and the east edge has the bridge to the city
+        // between the rows of the south road; everything else on the border is a wall
+        val bridgeFirst = (Level2.BRIDGE_Y0 / Level2.CELL_SIZE).toInt() + 1
+        val bridgeLast  = (Level2.BRIDGE_Y1 / Level2.CELL_SIZE).toInt() - 2
         for (i in 0 until n) {
             assertTrue(map.isBlockedCell(i, n - 1))
-            assertTrue(map.isBlockedCell(0, i)); assertTrue(map.isBlockedCell(n - 1, i))
+            assertTrue(map.isBlockedCell(0, i))
+            if (i in bridgeFirst..bridgeLast) assertFalse("the bridge is open at row $i", map.isBlockedCell(n - 1, i))
+            else assertTrue(map.isBlockedCell(n - 1, i))
         }
         val half = MovementSystem.PLAYER_HALF
         assertTrue(map.isBoxFree(Level2.SPAWN_X, Level2.SPAWN_Y + MovementSystem.PLAYER_FEET_OFFSET, half, half))

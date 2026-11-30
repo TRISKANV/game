@@ -256,6 +256,14 @@
     <string name="level_station_open_sub">Get out through the reception</string>
     <string name="siege_counter">COPS %1$d/%2$d</string>
     <string name="siege_counter_sub">The station is sealed</string>
+    <string name="level_city_title">THE CITY</string>
+    <string name="level_city_sub">The cops are on their rounds. Don\'t be seen</string>
+    <string name="level_city_alarm_title">THEY SAW YOU!</string>
+    <string name="level_city_alarm_sub">Every cop in town is after you</string>
+    <string name="level_city_clear_title">CITY CLEAR</string>
+    <string name="level_city_clear_sub">Nobody is left on the streets</string>
+    <string name="city_counter">COPS %1$d/%2$d</string>
+    <string name="city_counter_sub">The whole city is after you</string>
     <string name="siege_chief_obj">BEAT THE CHIEF</string>
     <string name="siege_chief_obj_sub">Or find the street door key</string>
     <string name="siege_key_obj">FIND THE KEY</string>

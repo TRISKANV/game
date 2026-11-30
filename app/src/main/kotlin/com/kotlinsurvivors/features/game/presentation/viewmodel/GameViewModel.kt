@@ -52,6 +52,7 @@ class GameViewModel @Inject constructor(
             loadLevelMap        = { LevelMapLoader.loadLevel1(appContext) },
             loadNextLevelMap    = { LevelMapLoader.load(appContext, Levels.TWO) },
             loadStationMap      = { LevelMapLoader.load(appContext, Levels.STATION) },
+            loadCityMap         = { LevelMapLoader.load(appContext, Levels.CITY) },
             sounds              = soundManager,
             laboratory          = laboratory
         )

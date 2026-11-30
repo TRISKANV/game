@@ -41,8 +41,15 @@ object Levels {
         artFile = "station.png", solidFile = "station_solid.bin"
     )
 
-    /** How many levels there are. */
-    const val COUNT = 3
+    /** The city across the east bridge of the plaza. */
+    val CITY = LevelInfo(
+        number = 4, worldSize = Level4.WORLD_SIZE, cellSize = Level4.CELL_SIZE, cells = Level4.CELLS,
+        imageScale = Level4.IMAGE_SCALE, spawnX = Level4.SPAWN_X, spawnY = Level4.SPAWN_Y, lamps = Level4.LAMPS,
+        artFile = "city.png", solidFile = "city_solid.bin"
+    )
 
-    fun of(number: Int): LevelInfo = when (number) { 2 -> TWO; 3 -> STATION; else -> ONE }
+    /** How many levels there are. */
+    const val COUNT = 4
+
+    fun of(number: Int): LevelInfo = when (number) { 2 -> TWO; 3 -> STATION; 4 -> CITY; else -> ONE }
 }

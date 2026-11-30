@@ -54,6 +54,11 @@ class LevelFlow {
         if (level == 2 && phase == Phase.PLAYING) { target = 3; phase = Phase.LEAVING }
     }
 
+    /** Starts the trip from the plaza across the bridge at once (laboratory). */
+    fun startTripToCity() {
+        if (level == 2 && phase == Phase.PLAYING) { target = 4; phase = Phase.LEAVING }
+    }
+
     fun isInExit(x: Float, y: Float): Boolean =
         level == 1 && exitOpen && x in Level1.EXIT_X0..Level1.EXIT_X1 && y >= Level1.EXIT_TRIGGER_Y
 
@@ -61,6 +66,14 @@ class LevelFlow {
     fun isInStationDoor(x: Float, y: Float): Boolean =
         level == 2 && x in Level2.STATION_DOOR_LEFT..Level2.STATION_DOOR_RIGHT &&
             y in (Level2.STATION_DOOR_Y - DOOR_REACH_ABOVE)..(Level2.STATION_DOOR_Y + DOOR_REACH_BELOW)
+
+    /** The bridge at the east end of the south road of the plaza, on foot: the way into the city. */
+    fun isOnBridgeToCity(x: Float, y: Float): Boolean =
+        level == 2 && x >= Level2.BRIDGE_X && y in Level2.BRIDGE_Y0..Level2.BRIDGE_Y1
+
+    /** The west end of the bridge, seen from the city: the way back to the plaza. */
+    fun isOnBridgeToPlaza(x: Float, y: Float): Boolean =
+        level == 4 && x <= Level4.BRIDGE_EXIT_X && y in Level4.BRIDGE_Y0..Level4.BRIDGE_Y1
 
     /** The street door of the station, seen from inside. */
     fun isInStationExit(x: Float, y: Float): Boolean =
@@ -70,6 +83,8 @@ class LevelFlow {
         isInExit(x, y)        -> 2
         isInStationDoor(x, y) -> 3
         isInStationExit(x, y) -> 2
+        isOnBridgeToCity(x, y)  -> 4
+        isOnBridgeToPlaza(x, y) -> 2
         else                  -> 0
     }
 
@@ -86,8 +101,8 @@ class LevelFlow {
                     previous = 1; level = 2; target = 2; exitOpen = false; lastSwapSeamless = true
                     return true
                 }
-                // nobody drives a car into the police station
-                if (to != 0 && !(driving && to == 3)) { target = to; phase = Phase.LEAVING }
+                // nobody drives a car into the police station or across the bridge
+                if (to != 0 && !(driving && (to == 3 || to == 4))) { target = to; phase = Phase.LEAVING }
             }
             Phase.LEAVING -> {
                 fade = (fade + dt / FADE_OUT_SECONDS).coerceAtMost(1f)
