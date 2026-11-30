@@ -80,6 +80,11 @@ class GameViewModel @Inject constructor(
         engine?.confirmChest()
     }
 
+    /** The fitting room asked to buy something, put it on, or leave. */
+    fun wardrobeCommand(command: com.kotlinsurvivors.engine.WardrobeCommand) {
+        engine?.wardrobeCommand(command)
+    }
+
     /** The tester asked for something in the laboratory. Ignored by a real run. */
     fun sendLabCommand(command: LabCommand) {
         engine?.sendLabCommand(command)

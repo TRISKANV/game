@@ -17,7 +17,7 @@ enum class StationPhase { QUIET, SIEGE, CHIEF, KEY, OPEN }
 
 /** What the car button offers right now: nothing, picking a lock (hold), getting into an open car, or getting out. */
 /** What the button at the bottom right does: pick a lock, get in or out of a car, search a place in the station, or plug the USB into the station's PC. */
-enum class CarPrompt { NONE, LOCKPICK, ENTER, EXIT, SEARCH, USB }
+enum class CarPrompt { NONE, LOCKPICK, ENTER, EXIT, SEARCH, USB, SHOP }
 
 /**
  * Immutable snapshot of the game state emitted by GameEngine each frame.
@@ -59,6 +59,15 @@ data class GameState(
     val copsDefeated     : Int            = 0,
     /** Officers put down in the chase of the city, or -1 while there is no chase there. */
     val cityKills        : Int            = -1,
+    /** The fitting room of the clothes shop is open: the game waits. */
+    val wardrobeOpen     : Boolean        = false,
+    /** What he wears (index per slot, see Wardrobe) and what he owns (one bit per index). */
+    val outfitHood       : Int            = 0,
+    val outfitHead       : Int            = 0,
+    val outfitFace       : Int            = 0,
+    val ownedHoods       : Int            = 1,
+    val ownedHeads       : Int            = 1,
+    val ownedFaces       : Int            = 1,
     /** The car button: what it offers, how far the lock is picked (0..1) and the health of the car being driven (-1 on foot). */
     val carPrompt        : CarPrompt      = CarPrompt.NONE,
     val carProgress      : Float          = 0f,
@@ -128,7 +137,11 @@ data class GameState(
             hitCount == other.hitCount &&
             bossKills == other.bossKills &&
             weaponCount == other.weaponCount &&
-            secondsWithoutHit == other.secondsWithoutHit
+            secondsWithoutHit == other.secondsWithoutHit &&
+            // the fitting room changes things while the clock is stopped
+            wardrobeOpen == other.wardrobeOpen &&
+            outfitHood == other.outfitHood && outfitHead == other.outfitHead && outfitFace == other.outfitFace &&
+            ownedHoods == other.ownedHoods && ownedHeads == other.ownedHeads && ownedFaces == other.ownedFaces
         // renderSnapshot intentionally excluded — changes every frame
     }
 

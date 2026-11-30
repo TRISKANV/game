@@ -57,6 +57,11 @@ class GameRenderer(
     private var cameraPlaced = false
 
     // Camera actually used for drawing this frame: smoothed position plus shake.
+    /** What the character wears (see Wardrobe), set from the screen before each frame. */
+    var outfitHood = 0
+    var outfitHead = 0
+    var outfitFace = 0
+
     private var cameraX = 0f
     private var cameraY = 0f
 
@@ -1270,7 +1275,15 @@ class GameRenderer(
 
         drawShadow(sx, centerY + h * 0.5f, w * 0.7f)
         val paint = if (buf.hasFlag(i, RenderBuffer.FLAG_FLASHING)) flashPaint else spritePaint
-        drawCell(a.player, column, row, a.playerCellW, a.playerCellH, sx, centerY, w, h, paint)
+        drawCell(a.hoods[outfitHood.coerceIn(0, a.hoods.size - 1)], column, row, a.playerCellW, a.playerCellH, sx, centerY, w, h, paint)
+        val gear = a.gear
+        if (gear != null) {
+            // the pieces are cut like the player sheet: the same cell size, 5 columns per piece
+            if (outfitFace == FACE_SUNGLASSES) drawCell(gear, SpriteAtlas.gearColumn(SpriteAtlas.GEAR_SUNGLASSES) + column, row, a.playerCellW, a.playerCellH, sx, centerY, w, h, paint)
+            if (outfitFace == FACE_MASK) drawCell(gear, SpriteAtlas.gearColumn(SpriteAtlas.GEAR_MASK) + column, row, a.playerCellW, a.playerCellH, sx, centerY, w, h, paint)
+            if (outfitHead == HEAD_CAP) drawCell(gear, SpriteAtlas.gearColumn(SpriteAtlas.GEAR_CAP) + column, row, a.playerCellW, a.playerCellH, sx, centerY, w, h, paint)
+            if (outfitHead == HEAD_HEADPHONES) drawCell(gear, SpriteAtlas.gearColumn(SpriteAtlas.GEAR_HEADPHONES) + column, row, a.playerCellW, a.playerCellH, sx, centerY, w, h, paint)
+        }
     }
 
     // ── Projectile ──────────────────────────────────────────────────────────
@@ -1444,6 +1457,10 @@ class GameRenderer(
 
         // Sprite sizes are expressed relative to the collision size of each entity.
         const val PLAYER_SPRITE_SCALE     = 2.5f
+        private const val HEAD_CAP = 1
+        private const val HEAD_HEADPHONES = 2
+        private const val FACE_SUNGLASSES = 1
+        private const val FACE_MASK = 2
         const val ENEMY_SPRITE_SCALE      = 1.9f
         const val GUARD_SPRITE_SCALE      = 3.3f      // 106 px tall: a bit taller than the player (90)
         const val FACING_ROWS             = 8

@@ -2,6 +2,9 @@ package com.kotlinsurvivors
 
 import com.kotlinsurvivors.engine.CityChase
 import com.kotlinsurvivors.engine.GameEngine
+import com.kotlinsurvivors.engine.Wardrobe
+import com.kotlinsurvivors.engine.WardrobeCommand
+import com.kotlinsurvivors.features.game.domain.model.CarPrompt
 import com.kotlinsurvivors.engine.ecs.components.EnemyType
 import com.kotlinsurvivors.engine.ecs.components.PatrolState
 import com.kotlinsurvivors.engine.lab.LabCommand
@@ -245,5 +248,63 @@ class CityTest {
         assertEquals(Level2.BRIDGE_RETURN_Y, t.y, 2f)
         Thread.sleep(800)
         assertEquals("he is not taken back at once", 2, e.gameState.value.levelNumber)
+    }
+
+    // ── the clothes shop ─────────────────────────────────────────────────────
+
+    private fun atTheClothesDoor(e: GameEngine) {
+        val pid = e.world.getPlayerEntity()
+        e.world.transforms[pid]!!.let { it.x = Level4.CLOTHES_DOOR_X; it.y = Level4.CLOTHES_DOOR_Y + 40f }
+        waitFor("the button of the shop") { e.gameState.value.carPrompt == CarPrompt.SHOP }
+    }
+
+    private fun press(e: GameEngine) { e.setCarButton(true); Thread.sleep(150); e.setCarButton(false) }
+
+    @Test fun theFittingRoomOpensAtTheDoorFreezesTheGameAndSellsClothes() {
+        val e = startInTheCity()
+        val pid = e.world.getPlayerEntity()
+        assertEquals("no button away from the door", CarPrompt.NONE, e.gameState.value.carPrompt)
+        atTheClothesDoor(e)
+        press(e)
+        waitFor("the fitting room") { e.gameState.value.wardrobeOpen }
+        val frozenAt = e.gameState.value.elapsedTime
+        Thread.sleep(500)
+        assertEquals("the game waits", frozenAt, e.gameState.value.elapsedTime, 0.001f)
+
+        e.world.players[pid]!!.coins = Wardrobe.HOOD_PRICE - 1
+        e.wardrobeCommand(WardrobeCommand.Buy(Wardrobe.Slot.HOOD, 1))
+        Thread.sleep(300)
+        assertEquals("too poor", 0, e.gameState.value.outfitHood)
+        assertEquals(Wardrobe.HOOD_PRICE - 1, e.world.players[pid]!!.coins)
+
+        e.world.players[pid]!!.coins = Wardrobe.HOOD_PRICE + Wardrobe.CAP_PRICE + 5
+        e.wardrobeCommand(WardrobeCommand.Buy(Wardrobe.Slot.HOOD, 1))
+        e.wardrobeCommand(WardrobeCommand.Buy(Wardrobe.Slot.HEAD, 1))
+        waitFor("both on") { e.gameState.value.outfitHood == 1 && e.gameState.value.outfitHead == 1 }
+        assertEquals(5, e.world.players[pid]!!.coins)
+        assertEquals(5, e.gameState.value.playerCoins)
+
+        e.wardrobeCommand(WardrobeCommand.Wear(Wardrobe.Slot.HOOD, 0))
+        waitFor("black again") { e.gameState.value.outfitHood == 0 }
+        assertTrue("still owns the crimson one", (e.gameState.value.ownedHoods shr 1) and 1 == 1)
+
+        e.wardrobeCommand(WardrobeCommand.Leave)
+        waitFor("closed") { !e.gameState.value.wardrobeOpen }
+        waitFor("the game runs again") { e.gameState.value.elapsedTime > frozenAt + 0.3f }
+        assertEquals("the clothes stay on", 1, e.gameState.value.outfitHead)
+    }
+
+    @Test fun noFittingRoomWhileTheWholeCityIsAfterHim() {
+        val e = startInTheCity()
+        e.sendLabCommand(LabCommand.SetInvincible(true))
+        val route = Level4.COP_ROUTES[0]
+        e.world.transforms[e.world.getPlayerEntity()]!!.let { it.x = route[0] + 60f; it.y = route[1] + 40f }
+        waitFor("the chase", 12000L) { e.gameState.value.cityKills >= 0 }
+        e.world.transforms[e.world.getPlayerEntity()]!!.let { it.x = Level4.CLOTHES_DOOR_X; it.y = Level4.CLOTHES_DOOR_Y + 40f }
+        Thread.sleep(600)
+        assertTrue(e.gameState.value.carPrompt != CarPrompt.SHOP)
+        press(e)
+        Thread.sleep(300)
+        assertFalse(e.gameState.value.wardrobeOpen)
     }
 }

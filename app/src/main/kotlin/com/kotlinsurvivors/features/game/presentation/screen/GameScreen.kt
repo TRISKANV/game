@@ -131,6 +131,9 @@ fun GameScreen(
             renderer.copShout          = copShout
             renderer.chiefShout        = chiefShout
             renderer.stationPhase      = gameState.stationPhase
+            renderer.outfitHood        = gameState.outfitHood
+            renderer.outfitHead        = gameState.outfitHead
+            renderer.outfitFace        = gameState.outfitFace
             viewModel.joystick?.setScale(settings.joystickSize)
         }
 
@@ -216,7 +219,7 @@ fun GameScreen(
             queue     = notices,
             objective = objectiveNotice(context, gameState.stationPhase, gameState.copsDefeated, StationSiege.GOAL)
                 ?: cityObjectiveNotice(context, gameState.cityKills, CityChase.GOAL),
-            visible   = !gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp && gameState.chestReward == null,
+            visible   = !gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp && gameState.chestReward == null && !gameState.wardrobeOpen,
             modifier  = Modifier.align(Alignment.TopStart)
         )
 
@@ -239,8 +242,19 @@ fun GameScreen(
             ChestOverlay(reward = reward, onFinished = viewModel::confirmChest)
         }
 
+        // ── The fitting room of the clothes shop: the game waits while he picks what to wear ──
+        if (gameState.wardrobeOpen) {
+            val prices = remember { com.kotlinsurvivors.engine.Wardrobe() }
+            WardrobeOverlay(
+                coins = gameState.playerCoins,
+                hood = gameState.outfitHood, head = gameState.outfitHead, face = gameState.outfitFace,
+                ownedHoods = gameState.ownedHoods, ownedHeads = gameState.ownedHeads, ownedFaces = gameState.ownedFaces,
+                atlas = sprites, shop = prices, onCommand = viewModel::wardrobeCommand
+            )
+        }
+
         // ── The car: pick a lock, get in, get out, and the health of the car being driven ──
-        if (!gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp) {
+        if (!gameState.isPaused && !gameState.isGameOver && !gameState.isPendingLevelUp && !gameState.wardrobeOpen) {
             CarButton(
                 prompt    = gameState.carPrompt,
                 progress  = gameState.carProgress,

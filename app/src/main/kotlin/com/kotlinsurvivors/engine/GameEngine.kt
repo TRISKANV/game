@@ -95,6 +95,10 @@ class GameEngine(
         private const val CELL_DOOR_REACH      = 70f       // how close to the bars the player must stand with the key
         private const val STATION_LEVEL = 3
         private const val CITY_LEVEL = 4
+        /** How close to the foot of the shop door the player has to be, sideways and in front of / past it. */
+        private const val SHOP_DOOR_REACH_X = 60f
+        private const val SHOP_DOOR_REACH_UP = 20f
+        private const val SHOP_DOOR_REACH_DOWN = 110f
         private const val RIOT_SHARE = 0.18f
         private const val SIREN_EVERY_SECONDS = 2.4f
         private const val REINFORCEMENT_MIN_DISTANCE = 380f
@@ -131,6 +135,12 @@ class GameEngine(
     private var cityMap: LevelMap? = null
     /** The chase in the city: calm while the officers walk their beats, a chase once one has seen the player. */
     private val cityChase = CityChase()
+    /** What the character wears and has bought in this run. */
+    private val wardrobe = Wardrobe()
+    @Volatile private var wardrobeOpen = false
+    private val wardrobeCommands = java.util.concurrent.ConcurrentLinkedQueue<WardrobeCommand>()
+    private var lastEmittedWardrobe = -1
+    private var lastEmittedWardrobeOpen = false
     /** Seconds the player has spent in front of the wanted poster, and whether the officers already know him. */
     private var posterTimer = 0f
     private var copsAlarmed = false
@@ -266,7 +276,8 @@ class GameEngine(
                         applyLevelUpIfTaken()
                         openRouletteIfRequested()
                         finishChestIfSeen()
-                        if (!isPaused && !pendingLevelUp && pendingChest == null) {
+                        applyWardrobeCommands()
+                        if (!isPaused && !pendingLevelUp && pendingChest == null && !wardrobeOpen) {
                             tick(FIXED_DT)
                         }
                         accumulator -= FIXED_DT
@@ -424,6 +435,9 @@ class GameEngine(
         movementSystem.copRoutes.clear()
         siege.reset()
         cityChase.reset()
+        wardrobe.reset()
+        wardrobeOpen = false
+        wardrobeCommands.clear()
         chiefId              = -1
         companionId          = -1
         cellKeyHeld          = false
@@ -561,6 +575,7 @@ class GameEngine(
             val pressed = carPressQueued; carPressQueued = false
             carSystem.update(world, dt, input, pressed, carHeld)
             if (levelFlow.level == STATION_LEVEL) { usePc(dt, pressed); searchTheStation(dt, pressed) }
+            if (pressed && canEnterClothesShop()) { wardrobeOpen = true; CrashLogger.log("WARDROBE opened") }
             // at the wheel the car goes where the stick says; the character himself stands still
             movementSystem.update(world, dt, if (isDriving()) JoystickState() else input)
             carSystem.keepDriverInCar(world)
@@ -885,6 +900,35 @@ class GameEngine(
         if (wanted > 0) bringReinforcements(wanted)
     }
 
+    /** The player stands at the open door of the clothes shop and nobody is after him. */
+    private fun canEnterClothesShop(): Boolean {
+        if (levelFlow.level != CITY_LEVEL || wardrobeOpen || cityChase.phase == CityChase.Phase.CHASE) return false
+        if (levelFlow.phase != LevelFlow.Phase.PLAYING || pendingChest != null || pendingLevelUp) return false
+        val t = world.transforms[world.getPlayerEntity()] ?: return false
+        return Math.abs(t.x - Level4.CLOTHES_DOOR_X) <= SHOP_DOOR_REACH_X && t.y - Level4.CLOTHES_DOOR_Y in -SHOP_DOOR_REACH_UP..SHOP_DOOR_REACH_DOWN
+    }
+
+    /** Something asked from the fitting room screen: buy, put on, or leave. Safe to call from the UI thread. */
+    fun wardrobeCommand(command: WardrobeCommand) {
+        wardrobeCommands.add(command)
+    }
+
+    private fun applyWardrobeCommands() {
+        while (true) {
+            val command = wardrobeCommands.poll() ?: return
+            if (!wardrobeOpen) continue
+            when (command) {
+                is WardrobeCommand.Buy -> {
+                    val player = world.players[world.getPlayerEntity()] ?: continue
+                    val cost = wardrobe.buy(command.slot, command.index, player.coins)
+                    if (cost >= 0) { player.coins -= cost; sounds.play(Sound.PICKUP_COIN) }
+                }
+                is WardrobeCommand.Wear -> wardrobe.equip(command.slot, command.index)
+                WardrobeCommand.Leave -> { wardrobeOpen = false; CrashLogger.log("WARDROBE closed") }
+            }
+        }
+    }
+
     /** An officer of the city saw the player: all of them go after him and the reinforcements start to come. */
     private fun startCityChase() {
         if (!cityChase.alarm()) return
@@ -1186,7 +1230,9 @@ class GameEngine(
             isPaused != lastEmittedPaused ||
             pendingLevelUp != lastEmittedPendingLevelUp ||
             (pendingChest != null) != lastEmittedChest ||
-            levelUpsWaiting != lastEmittedLevelUpsWaiting
+            levelUpsWaiting != lastEmittedLevelUpsWaiting ||
+            wardrobe.revision != lastEmittedWardrobe ||
+            wardrobeOpen != lastEmittedWardrobeOpen
         if (!tickedSinceEmit && !flagsChanged) return
         tickedSinceEmit           = false
         hasEmitted                = true
@@ -1194,6 +1240,8 @@ class GameEngine(
         lastEmittedPendingLevelUp = pendingLevelUp
         lastEmittedChest          = pendingChest != null
         lastEmittedLevelUpsWaiting = levelUpsWaiting
+        lastEmittedWardrobe = wardrobe.revision
+        lastEmittedWardrobeOpen = wardrobeOpen
 
         val pid    = world.getPlayerEntity()
         val player = world.players[pid]
@@ -1222,10 +1270,17 @@ class GameEngine(
             levelNotice      = levelNotice,
             stationPhase     = siege.phase,
             copsDefeated     = siege.kills.coerceAtMost(StationSiege.GOAL),
+            wardrobeOpen     = wardrobeOpen,
+            outfitHood       = wardrobe.hood,
+            outfitHead       = wardrobe.head,
+            outfitFace       = wardrobe.face,
+            ownedHoods       = wardrobe.ownedHoods,
+            ownedHeads       = wardrobe.ownedHeads,
+            ownedFaces       = wardrobe.ownedFaces,
             cityKills        = if (cityChase.phase == CityChase.Phase.CHASE) cityChase.kills.coerceAtMost(CityChase.GOAL) else -1,
             carPrompt        = if (levelFlow.level == STATION_LEVEL) {
                                    if (pcHack.near) CarPrompt.USB else if (keySearch.target >= 0) CarPrompt.SEARCH else CarPrompt.NONE
-                               } else carSystem.prompt,
+                               } else if (canEnterClothesShop()) CarPrompt.SHOP else carSystem.prompt,
             carProgress      = if (levelFlow.level == STATION_LEVEL) { if (pcHack.near) pcHack.progress else keySearch.progress } else carSystem.progress,
             searchEmpty      = searchEmpty,
             carHealth        = carSystem.drivenHealth(world),

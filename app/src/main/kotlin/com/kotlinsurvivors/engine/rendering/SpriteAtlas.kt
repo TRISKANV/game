@@ -35,7 +35,11 @@ class SpriteAtlas private constructor(
     val ground: Bitmap,
     val decals: Bitmap,
     /** cars.png: one cell of [LevelCars.CELL_W] x [LevelCars.CELL_H] per look, the car facing right. Optional: without it cars are plain boxes. */
-    val cars: Bitmap?
+    val cars: Bitmap?,
+    /** player_hood_N.png: the player sheet with the hoodie in another colour; index 0 is the original. */
+    val hoods: Array<Bitmap>,
+    /** player_gear.png: pieces drawn over a player cell, see [gearColumn]. Optional. */
+    val gear: Bitmap?
 ) {
     val playerCellW = player.width / PLAYER_COLUMNS
     val playerCellH = player.height / PLAYER_ROWS
@@ -85,8 +89,9 @@ class SpriteAtlas private constructor(
         const val GROUND_TILE    = 32
 
         fun load(context: Context): SpriteAtlas? = try {
+            val player = bitmap(context, "player.png")
             SpriteAtlas(
-                player      = bitmap(context, "player.png"),
+                player      = player,
                 enemies     = Array(EnemyType.values().size) { bitmap(context, enemyFile(EnemyType.values()[it])) },
                 pickups     = bitmap(context, "pickups.png"),
                 projectiles = bitmap(context, "projectiles.png"),
@@ -94,11 +99,27 @@ class SpriteAtlas private constructor(
                 energyCan   = bitmap(context, "energy_can.png"),
                 ground      = bitmap(context, "ground.png"),
                 decals      = bitmap(context, "decals.png"),
-                cars        = try { bitmap(context, "cars.png") } catch (e: Exception) { Log.w(TAG, "No car sprites", e); null }
+                cars        = try { bitmap(context, "cars.png") } catch (e: Exception) { Log.w(TAG, "No car sprites", e); null },
+                hoods       = loadHoods(context, player),
+                gear        = try { bitmap(context, "player_gear.png") } catch (e: Exception) { Log.w(TAG, "No clothes", e); null }
             )
         } catch (e: Exception) {
             Log.e(TAG, "Could not load sprites, using shapes instead", e)
             null
+        }
+
+        const val HOODS = 8
+        const val GEAR_CAP = 0
+        const val GEAR_HEADPHONES = 1
+        const val GEAR_SUNGLASSES = 2
+        const val GEAR_MASK = 3
+
+        /** First column of a piece of clothing in player_gear.png (it has [PLAYER_COLUMNS] columns per piece). */
+        fun gearColumn(piece: Int) = piece * PLAYER_COLUMNS
+
+        /** A hoodie colour whose picture is missing just stays black. */
+        private fun loadHoods(context: Context, original: Bitmap): Array<Bitmap> = Array(HOODS) { i ->
+            if (i == 0) original else try { bitmap(context, "player_hood_$i.png") } catch (e: Exception) { Log.w(TAG, "No hood $i", e); original }
         }
 
         /** Decodes one file from assets/sprites/ without any density scaling. */
